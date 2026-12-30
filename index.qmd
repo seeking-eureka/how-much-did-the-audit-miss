@@ -1,0 +1,61 @@
+---
+title: "How Much Did the Audit Miss?"
+subtitle: "Why repeat AI code audits can overlap heavily and still miss a great deal"
+author: "Patrick Lefler"
+date: "2027-01-07"
+date-format: "MMMM D, YYYY"
+execute:
+  echo: false
+---
+
+```{r load}
+#| include: false
+source("R/00_setup.R")
+source("R/figures.R")
+n_models <- c("one", "two", "three", "four", "five", "six")[length(MODELS)]
+```
+
+## Introduction
+
+**The two common estimates said at least `r key$common_floor` of flaws were found. The real figure was `r pct_span(key$actual)`.**
+
+A security team runs the same AI code audit three times. It uses the overlap between the runs to estimate how many flaws are left, and the answer is "very few". Is that a safe conclusion?
+
+We tested it with published results from the [CyberPlayground benchmark](https://arxiv.org/abs/2612.18102), which planted `r params$true_total` known flaws in real codebases and reported what three repeat audits found, for `r n_models` AI models. Because the true total is known, the estimates can be checked. Here, "found" means the model proved the flaw with a working exploit.
+
+Other estimates, which allow some flaws to be harder to find, said `r pct_span(key$harder)`. That is closer but still too high, and it rests on an assumption the data cannot check.
+
+```{r fig-claim}
+#| fig-height: 4
+#| fig-cap: !expr 'paste0("All four audits claimed about ", pct_span(est_of("equal_catch")$claimed_coverage), " coverage but found ", pct_span(key$actual), " of the planted flaws.")'
+#| fig-alt: !expr 'paste0("Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between ", pct_span(key$actual), ". A triangle marks the much higher share claimed, between ", pct_span(est_of("equal_catch")$claimed_coverage), ".")'
+fig_claim_vs_found(res$estimates)
+```
+
+**How to read the plot.** Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the three audits actually found. The blue triangle shows what they appeared to have found, using a common estimate that treats every flaw as equally easy to find. The line between them is the gap a team would not see, because in real code nobody knows the true total.
+
+**What the plot tells you.** In every case the audits appeared nearly complete, at `r pct_span(est_of("equal_catch")$claimed_coverage)`, while finding only `r pct_span(key$actual)` of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.
+
+## What this means
+
+Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least `r span(key$others)` flaws that its own three runs missed, so those flaws could be found.
+
+Ask for a planted-flaw check instead: hide known flaws, run the audit, and count how many it finds. It measures coverage directly, **if** the hidden flaws are as hard to find as real ones.
+
+Read more: [the evidence](evidence.qmd), [how the planted-flaw check works](control.qmd), and [the methods](methods.qmd).
+
+## Three questions for the board
+
+1.  How do we know what the audit missed, other than by running it again?
+2.  When we hid known flaws, how many did it find, and how many did we hide?
+3.  Who confirmed that the hidden flaws were as hard to find as real ones?
+
+::: {.callout-important icon="false"}
+## Limits of this study
+
+1.  It covers `r n_models` models on one benchmark, three runs each, on the same flaws. These are not four independent studies.
+2.  The `r params$true_total` flaws were planted. Real flaws may be easier or harder to find.
+3.  A "missed" flaw may have been noticed but not proven with a working exploit.
+
+The [full list of limitations](reproducibility.qmd#sec-limitations) has three more.
+:::

@@ -1,0 +1,116 @@
+---
+title: "Planted-flaw check"
+subtitle: "How Much Did the Audit Miss? Measuring coverage instead of estimating it"
+execute:
+  echo: false
+---
+
+```{r load}
+#| include: false
+source("R/00_setup.R")
+source("R/figures.R")
+target <- params$headline_target
+size <- params$rule_planted_size
+examples <- res$pass_examples
+marks80 <- res$pass_marks |> filter(.data$target == !!target)
+mark_at <- function(m) marks80$min_found[marks80$planted == m]
+good <- examples |> filter(planted == size, .data$target == !!target) |> arrange(truth)
+bias <- res$planted_bias |> filter(actual == min(params$bias_coverage_examples)) |> arrange(odds_ratio)
+impossible <- max(marks80$planted[is.na(marks80$min_found)])
+```
+
+## How the check works {#how}
+
+1.  Hide a set of known flaws in the code. Keep the list from whoever runs the audit.
+2.  Run the audit as you normally would.
+3.  Count the planted flaws it found.
+
+The count gives a direct reading of coverage. Because a small set can be lucky, pass the audit only if it is very likely to meet your target: the one-sided `r pct(params$signoff_confidence)` lower bound on coverage must reach the target.
+
+## How many must be found {#pass-marks}
+
+```{r tbl-marks}
+#| tbl-cap: "Pass marks for a planted check"
+res$pass_marks |>
+  mutate(target = paste0("t", round(100 * target))) |>
+  tidyr::pivot_wider(names_from = target, values_from = min_found) |>
+  gt_house() |>
+  gt::sub_missing(missing_text = "Cannot pass") |>
+  gt::tab_spanner(label = "Must find at least", columns = starts_with("t")) |>
+  gt::cols_label_with(columns = starts_with("t"), fn = \(x) paste0(sub("t", "", x), "% target")) |>
+  gt::cols_label(planted = "Flaws planted")
+```
+
+**How to read the table.** Each row is a number of planted flaws. The columns show the fewest the audit must find to pass, for three coverage targets. "Cannot pass" means that even finding every planted flaw is too little evidence to support the target. A higher target or a smaller set both make the requirement harder to meet.
+
+**What the table tells you.** Small sets prove little. With `r impossible` planted flaws, no result can support `r pct(target)` coverage. With `r size`, the audit must find `r mark_at(size)`, noticeably more than `r pct(target)` of them, because the rule demands a margin for luck. Decide the number of planted flaws and the target before the audit runs, not after seeing the result.
+
+## What a planted check can prove {#curve}
+
+```{r fig-curve}
+#| fig-cap: !expr 'paste0("Larger planted sets separate good audits from weak ones more sharply at an ", pct(target), " target.")'
+#| fig-alt: !expr 'paste0("Three curves, for ", paste(params$curve_sizes, collapse = ", "), " planted flaws, show the chance of passing rising from near zero below ", pct(target), " true coverage towards certainty above it. Larger sets rise sooner.")'
+fig_pass_curve(res$pass_curve, target)
+```
+
+**How to read the plot.** The horizontal axis is how much of all flaws an audit truly finds. The vertical axis is its chance of passing the check. Each curve is a different number of planted flaws, told apart by line style and label. The grey vertical line is the `r pct(target)` target. An ideal check would jump from never passing to always passing at that line.
+
+**What the plot tells you.** Weak audits rarely pass, which protects against false reassurance. The cost is that good audits can fail. With `r size` planted flaws, an audit that truly finds `r pct(good$truth[1])` passes only `r pct(good$p_pass[1])` of the time, one finding `r pct(good$truth[2])` passes `r pct(good$p_pass[2])`, and one finding `r pct(good$truth[3])` passes `r pct(good$p_pass[3])`. A failed check means "not shown", not "proven poor".
+
+## Compared with other sign-off rules {#rules}
+
+All four benchmark audits were below every target, so any sign-off was wrong.
+
+```{r tbl-rules}
+#| tbl-cap: "Wrong sign-offs by rule and target"
+rules <- c(planted = paste0("Planted check, ", size, " flaws"),
+           beta_binomial = "Estimate: harder, beta spread",
+           darroch = "Estimate: harder, log-linear",
+           few_new_in_last_run = paste0("Last run added under ", pct(params$last_run_threshold), " new flaws"),
+           chao = "Estimate: Chao",
+           equal_catch = "Estimate: equal chance")
+wide <- res$signoff_rules |>
+  filter(!is.na(target)) |>
+  mutate(target = paste0("t", round(100 * target))) |>
+  tidyr::pivot_wider(names_from = target, values_from = p_sign_off)
+last <- res$signoff_rules$p_sign_off[res$signoff_rules$rule == "few_new_in_last_run"]
+wide <- wide |>
+  bind_rows(tibble::tibble(rule = "few_new_in_last_run",
+                           !!!purrr::map(purrr::set_names(setdiff(names(wide), "rule")), \(x) last))) |>
+  mutate(rule = factor(rules[rule], rules)) |>
+  arrange(rule)
+
+wide |>
+  mutate(across(starts_with("t"), \(x) ifelse(x > 0 & x < 0.001, "<0.1%", pct(x)))) |>
+  gt_house() |>
+  gt::tab_spanner(label = "Share of wrong sign-offs", columns = starts_with("t")) |>
+  gt::cols_label_with(columns = starts_with("t"), fn = \(x) paste0(sub("t", "", x), "% target")) |>
+  gt::cols_label(rule = "Sign-off rule") |>
+  gt::cols_align(align = "right", columns = starts_with("t")) |>
+  gt::cols_align(align = "left", columns = rule)
+```
+
+**How to read the table.** Each row is a rule for declaring an audit good enough. The figures are the share of the four audits it would wrongly approve, at three targets, so lower is better. The planted figure is a probability, averaged over every possible choice of planted flaws. The "last run" rule has no target, so its one value repeats across the columns.
+
+**What the table tells you.** The planted check almost never approved these weak audits. A rule that never approves anything would look just as good, so read this beside its chance of passing a good audit, shown above. Estimates allowing harder flaws rejected all four at the highest target, yet approved all four at the lowest. The last-run cut-off is arbitrary and results sit close to it.
+
+## How the check can mislead {#mislead}
+
+The planted check wins here partly **by construction**: its flaws are a random draw from the same flaws being estimated. In real use, making planted flaws representative is the hard part, as [early error-seeding experiments](https://ntrs.nasa.gov/api/citations/19860020890/downloads/19860020890.pdf) discuss.
+
+```{r tbl-bias}
+#| tbl-cap: "What the check reads when planted flaws are unrepresentative"
+res$planted_bias |>
+  mutate(actual = paste0("a", round(1000 * actual))) |>
+  tidyr::pivot_wider(names_from = actual, values_from = planted_reads) |>
+  gt_house() |>
+  gt::fmt_percent(columns = starts_with("a"), decimals = 0) |>
+  gt::tab_spanner(label = "Check would read, if true coverage is", columns = starts_with("a")) |>
+  gt::cols_label_with(columns = starts_with("a"),
+                      fn = \(x) pct(as.numeric(sub("a", "", x)) / 1000, 1)) |>
+  gt::cols_label(odds_ratio = "Odds of finding a planted flaw, compared with a real one (times)")
+```
+
+**How to read the table.** Each row supposes planted flaws are easier or harder to find than real ones. "1" means equally hard. Above 1 means planted flaws are easier, and below 1 harder, measured as odds: the chance of finding divided by the chance of missing. The other columns show what the check would report for two true coverage levels.
+
+**What the table tells you.** Easy planted flaws flatter the audit. If they have `r max(bias$odds_ratio)` times the odds of being found, a true coverage of `r pct(bias$actual[1], 1)` reads as `r pct(bias$planted_reads[bias$odds_ratio == max(bias$odds_ratio)], 1)`. Harder ones understate it. Ask who chose the flaws, how they were matched to real ones, and whether the team running the audit could have recognized them.

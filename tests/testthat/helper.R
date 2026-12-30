@@ -1,0 +1,8 @@
+suppressPackageStartupMessages(library(dplyr))
+root <- testthat::test_path("..", "..")
+for (f in c("estimators.R", "planted.R", "simulate.R", "analysis.R")) source(file.path(root, "R", f))
+params <- read_params(file.path(root, "params.yaml"))
+overlaps <- read_overlaps(file.path(root, "data", "overlaps.csv"))
+V <- count_list(overlaps)
+result <- function(n) readr::read_csv(file.path(root, "results", paste0(n, ".csv")), show_col_types = FALSE)
+reference <- function(n) readr::read_csv(file.path(root, "reference", paste0(n, ".csv")), show_col_types = FALSE)

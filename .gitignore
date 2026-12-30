@@ -1,0 +1,14 @@
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.Renviron
+.env
+.DS_Store
+/.quarto/
+**/*.quarto_ipynb
+_freeze/
+renv/library/
+renv/staging/
+docs/search.json
+# docs/ (published site) and results/ (saved outputs) are deliberately tracked

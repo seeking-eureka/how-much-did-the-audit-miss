@@ -1,0 +1,17 @@
+rule,target,p_sign_off
+equal_catch,0.7,1
+chao,0.7,1
+darroch,0.7,1
+beta_binomial,0.7,1
+planted,0.7,3.062272911883225e-5
+equal_catch,0.8,1
+chao,0.8,1
+darroch,0.8,0.25
+beta_binomial,0.8,0.25
+planted,0.8,3.5994306233450085e-8
+equal_catch,0.9,1
+chao,0.9,1
+darroch,0.9,0
+beta_binomial,0.9,0
+planted,0.9,1.0955846624937611e-12
+few_new_in_last_run,NA,0.5
