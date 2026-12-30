@@ -1,0 +1,159 @@
+---
+title: "Methods"
+subtitle: "How Much Did the Audit Miss? Formulas, intervals, simulation and prior work"
+---
+
+```{r load}
+#| include: false
+source("R/00_setup.R")
+source("R/figures.R")
+sim <- res$simulation
+sim_at <- function(s, z, t) sim |> filter(spread == s, blind == z, runs == t)
+control <- sim_at(0, 0, 3)
+# Variants share one deviance per model, up to optimizer rounding
+fit <- res$mth_variants |> summarise(deviance = mean(deviance), .by = model)
+```
+
+## Data
+
+The input is seven counts per model: the number of planted flaws found by exactly each combination of three runs, transcribed from Figures 7 and 12 of the benchmark paper [@chen2026cyberplayground]. The paper reports `r params$true_total` planted flaws in `r params$tasks` audit tasks across `r params$projects` open-source projects. The run totals and unions it prints are used only to check the transcription. "Found" means the model proved the flaw with a working exploit, as scored by the benchmark.
+
+This is a capture-recapture problem: flaws are the animals, runs are the trapping occasions, and the question is how many animals were never caught.
+
+## Four estimators {#estimators}
+
+Let $D$ be the flaws found at least once, $n_1, n_2, n_3$ the totals per run, and $f_1, f_2, f_3$ the flaws found in exactly one, two or three runs. Each method estimates the total $N$. Claimed coverage is $D/N$ and actual coverage is $D$ divided by `r params$true_total`.
+
+**Every flaw equally easy to find.** Runs may differ, flaws do not. Solve for $N > D$:
+
+$$1 - \frac{D}{N} = \left(1 - \frac{n_1}{N}\right)\left(1 - \frac{n_2}{N}\right)\left(1 - \frac{n_3}{N}\right)$$
+
+**Chao lower bound** [@chao1987]:
+
+$$\hat N = D + \frac{2}{3}\,\frac{f_1^2}{2 f_2}$$
+
+It is designed as a [lower bound](https://cran.r-project.org/web/packages/Rcapture/refman/Rcapture.html), so a value below the truth is not a failure of the method.
+
+**Heterogeneity, log-linear (Darroch).** A Poisson regression of the seven counts on three run indicators plus $k(k-1)/2$, where $k$ is the number of runs that found the flaw. $\hat N = D + \exp(\text{intercept})$.
+
+**Heterogeneity, beta-binomial.** Each flaw's chance of being found is drawn from a beta distribution. Fit $f_1, f_2, f_3$ by zero-truncated maximum likelihood, then $\hat N = D / (1 - P(0))$.
+
+A method that cannot be computed returns `NA`. The estimators take counts only and never see the true total.
+
+## Intervals {#intervals}
+
+For each estimate we draw `r num(params$bootstrap_reps)` multinomial samples of size $\hat N$ (rounded) from the seven observed cells plus the unseen cell, refit, and take percentile limits.
+
+```{r tbl-intervals}
+#| tbl-cap: "Estimates and intervals by method and model"
+res$estimates |>
+  mutate(interval = paste0(num(lo), " to ", ifelse(no_upper_limit, "no useful upper limit", num(hi))),
+         method = METHOD_LABELS[estimator]) |>
+  select(method, model, N_hat, interval, claimed_coverage, covers_truth) |>
+  mutate(covers_truth = ifelse(covers_truth, "Yes", "No")) |>
+  gt_house() |>
+  gt::fmt_number(columns = N_hat, decimals = 1) |>
+  gt::fmt_percent(columns = claimed_coverage, decimals = 1) |>
+  gt::cols_label(method = "Method", model = "Model", N_hat = "Estimated total", interval = "Interval",
+                 claimed_coverage = "Claimed coverage", covers_truth = "Contains true total")
+```
+
+**How to read the table.** Each row is one method applied to one model. "Estimated total" is the method's figure for all flaws, found or not, and "Interval" is its `r pct(params$confidence)` bootstrap range. "Claimed coverage" is flaws found divided by the estimated total. The last column says whether the range includes the true `r params$true_total`, which only a benchmark with planted flaws can tell us.
+
+**What the table tells you.** `r sum(res$estimates$covers_truth)` of `r nrow(res$estimates)` intervals contain the truth, and all of them come from the two methods that allow harder flaws. Narrow ranges from the other two are precise about the wrong quantity. Where the table says there is no useful upper limit, the upper end is unstable and should not be quoted as a number.
+
+An upper end is labeled "no useful upper limit" when it exceeds `r params$unbounded_ratio` times the point estimate. This is a display rule chosen for this site, not a statistical test. The intervals treat flaws as independent although they are grouped in tasks, and they cover sampling noise only, not a wrong model for the unseen flaws.
+
+## Same fit, different totals {#same-fit}
+
+This is the central technical point. @link2003 showed that reasonable heterogeneity models can predict essentially identical observations from populations of very different sizes: the population size is not identifiable without assumptions the data cannot check.
+
+**Published variants.** `Rcapture::closedp.t` [@baillargeon2007] reports four $M_{th}$ variants.
+
+```{r tbl-mth}
+#| tbl-cap: "Estimated total flaws under four variants"
+res$mth_variants |>
+  mutate(deviance = mean(deviance), .by = model) |>
+  tidyr::pivot_wider(names_from = variant, values_from = total) |>
+  relocate(deviance, .after = last_col()) |>
+  gt_house() |>
+  gt::fmt_number(columns = -c(model, deviance), decimals = 1) |>
+  gt::fmt_number(columns = deviance, decimals = 3) |>
+  gt::cols_label(model = "Model", deviance = "Shared deviance")
+```
+
+**How to read the table.** Each row is one model. The four middle columns are estimated total flaws under four variants that make different assumptions about how hard the unfound flaws are. These variants allow each run its own catch rate. "Shared deviance" measures the gap between fitted and observed counts: smaller means a closer fit, and it is the same for all four variants.
+
+**What the table tells you.** Equal fit and unequal answers mean the counts cannot choose between them. GLM-5.3 fits less well than the others, with a deviance of `r num(fit$deviance[fit$model == "GLM-5.3"], 2)`, so treat its row with extra caution. The Chao values differ slightly from the formula above because here each run has its own rate. No variant is preferred, including the one nearest the truth.
+
+**Blind spot.** Suppose a share $z$ of flaws has zero chance of being found and the rest follow the beta-binomial. Fixing $N$ at the true total gives exactly the same fit, with $z = 1 - \hat N_{bb}/N$.
+
+```{r tbl-stories}
+#| tbl-cap: "Fit of each assumption to the seen flaws"
+res$blind_spot |>
+  mutate(misfit_G2 = ifelse(misfit_G2 < 1e-6, 0, misfit_G2)) |>
+  gt_house() |>
+  gt::fmt_number(columns = total, decimals = 1) |>
+  gt::fmt_number(columns = misfit_G2, decimals = 2) |>
+  gt::fmt_percent(columns = blind_share, decimals = 1) |>
+  gt::cols_label(model = "Model", story = "Assumption about the flaws", total = "Total flaws",
+                 misfit_G2 = "Misfit (G²)", blind_share = "Blind share")
+```
+
+**How to read the table.** Each row is one assumption about the flaws, applied to one model. "Total flaws" is the estimate, or the true total in the blind-spot rows. "Misfit" measures how far the assumption is from the observed numbers found once, twice and three times; zero means an exact match. "Blind share" is the portion of flaws assumed impossible to find. These fits pool the three runs.
+
+**What the table tells you.** Equal chance fits badly, so the flaws do differ. Three other assumptions fit exactly yet disagree on the total, one by assuming a blind spot. With only three frequencies and at least two quantities to fit, an exact match is unsurprising and is no evidence for any of them. The blind share is one explanation the data cannot rule out.
+
+## Planted-flaw check {#planted}
+
+Treat a random $m$ of the flaws as the control set. The number found, $x$, is hypergeometric with $D$ found and the rest missed, so the sign-off probabilities are exact. An audit passes if the one-sided `r pct(params$signoff_confidence)` lower bound on coverage, the beta quantile with shapes $x$ and $m - x + 1$, is at least the target (0 when $x = 0$). Pass chances at a given true coverage use the binomial distribution. Unrepresentative controls are modeled by multiplying the odds of finding a planted flaw by a fixed ratio.
+
+The check wins the sign-off comparison partly by construction: the controls are a random draw from the very flaws being estimated. Representativeness, which this study cannot test, is the hard part in practice [@knight1985].
+
+## Simulation: when does overlap mislead? {#simulation}
+
+Everything in this section is **simulated**. We create `r params$true_total` flaws whose chance of being found follows a logit-normal distribution with spread $s$, give a share $z$ zero chance, and set the center so that average single-run recall is `r pct(params$sim_mean_recall)`. Each of `r nrow(sim)` combinations runs `r params$sim_reps` times. Claimed coverage comes from the equal-chance estimator and from the bias-corrected Chao estimator for $T$ runs:
+
+$$\hat N = D + \frac{T-1}{T}\,\frac{f_1 (f_1 - 1)}{2 (f_2 + 1)}$$
+
+```{r fig-sim}
+#| echo: false
+#| fig-height: 6
+#| fig-cap: "Simulated: overstatement of coverage grows with uneven flaws and blind spots. More runs shrink it without always removing it."
+#| fig-alt: "Heat map in six panels, for two estimators and three numbers of runs. Cells darken as flaws become more unequal and as the share that can never be found rises. The cell with no spread and no blind share is near zero in every panel."
+fig_simulation(sim)
+```
+
+**How to read the plot.** Each square is one simulated setting. Moving right means flaws differ more in how hard they are to find; moving up means more can never be found. The number, also shown by shade, is how many percentage points claimed coverage exceeds actual coverage. Columns are three, five or ten runs; rows are the two estimating methods. All values are simulated.
+
+**What the plot tells you.** When every flaw is equally easy to find, the bottom-left square, both methods are accurate. Overstatement appears as soon as flaws differ or some cannot be found. Extra runs help where flaws merely differ, but where there is a blind spot the estimates cannot see it, however many runs are made. Real audits could lie anywhere on this grid.
+
+```{r tbl-sim}
+#| tbl-cap: "Selected simulated settings"
+tibble::tribble(~spread, ~blind, ~runs, 0, 0, 3, 2, 0, 3, 2, 0.2, 3, 2, 0, 10, 2, 0.2, 10) |>
+  left_join(sim, by = join_by(spread, blind, runs)) |>
+  select(spread, blind, runs, actual, claimed_equal, claimed_chao) |>
+  gt_house() |>
+  gt::fmt_percent(columns = c(blind, actual, claimed_equal, claimed_chao), decimals = 1) |>
+  gt::cols_label(spread = "Spread", blind = "Blind share", runs = "Runs", actual = "Actual coverage",
+                 claimed_equal = "Claimed: equal chance", claimed_chao = "Claimed: Chao")
+```
+
+**How to read the table.** Five selected settings from the simulation above. "Spread" is how much flaws differ in difficulty, and "Blind share" the portion no run can find. "Actual coverage" is the true share found after the given number of runs. The last two columns are what each method would claim. Each figure is an average over repeated simulations.
+
+**What the table tells you.** The first row is the control: with equal flaws and no blind spot, claimed matches actual (`r pct(control$claimed_equal, 1)` against `r pct(control$actual, 1)`). With unequal flaws, ten runs raise actual coverage from `r pct(sim_at(2, 0, 3)$actual)` to `r pct(sim_at(2, 0, 10)$actual)`, yet the equal-chance method then claims `r pct(sim_at(2, 0, 10)$claimed_equal, 1)`. More runs find more, but the claim still runs ahead.
+
+## Prior work {#prior-work}
+
+This study is not the first to apply capture-recapture to AI audits. [VSAT](https://doi.org/10.5281/zenodo.22929082) [@hirashima2026] already applies it, with a saturation-based stopping rule, to AI security audits of web applications. Capture-recapture has long been studied for software inspections [@briand2000], and planting known errors is older still [@knight1985]. What this site adds is a comparison of the estimates with a published known total.
+
+## What these results do not show
+
+-   That AI audits in general miss about half of all flaws. These are four models on one benchmark.
+-   That every estimator falls short. One published variant exceeds the true total for one model.
+-   That a correction factor would fix the problem. All four cases share the same `r params$true_total` flaws, so any factor fitted here would simply learn that number.
+-   That a stopping rule works or fails on a single codebase.
+
+The six [limitations](reproducibility.qmd#sec-limitations) apply to every result on this page. Software versions are on the [reproducibility page](reproducibility.qmd#session-info).
+
+## References {.unnumbered}

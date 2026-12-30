@@ -1,0 +1,110 @@
+---
+title: "Evidence"
+subtitle: "How Much Did the Audit Miss? Claimed coverage against the known total"
+execute:
+  echo: false
+---
+
+```{r load}
+#| include: false
+source("R/00_setup.R")
+source("R/figures.R")
+gamma_glm <- res$mth_variants |> filter(model == "GLM-5.4", variant == "Gamma3.5")
+```
+
+Each model audited the same code three times. We counted which flaws each run found, then applied four standard ways of estimating "how many are left?". The benchmark's authors planted `r params$true_total` flaws, so every estimate can be checked.
+
+## What each audit claimed {#claimed}
+
+```{r tbl-claimed}
+#| tbl-cap: "Claimed and actual coverage after three runs"
+res$basic |>
+  select(model, found, missed, actual_coverage) |>
+  left_join(res$estimates |>
+              select(model, estimator, claimed_coverage) |>
+              tidyr::pivot_wider(names_from = estimator, values_from = claimed_coverage),
+            by = join_by(model)) |>
+  gt_house() |>
+  gt::fmt_percent(columns = c(actual_coverage, equal_catch, chao, darroch, beta_binomial), decimals = 0) |>
+  gt::tab_spanner(label = "Claimed coverage", columns = c(equal_catch, chao, darroch, beta_binomial)) |>
+  gt::cols_label(model = "Model", found = "Found", missed = "Missed", actual_coverage = "Actual coverage",
+                 equal_catch = "Equal chance", chao = "Chao", darroch = "Harder: log-linear",
+                 beta_binomial = "Harder: beta spread")
+```
+
+**How to read the table.** Each row is one model. "Found" and "Missed" count planted flaws after three audits, and "Actual coverage" is the share found. The four columns on the right show the coverage a team would believe it had under each estimate. "Chao" is a method designed to give a minimum for the total. The two "Harder" methods allow some flaws to be more difficult to find than others.
+
+**What the table tells you.** The equal-chance and Chao estimates claim `r pct_span(key$common)` coverage, far above the actual `r pct_span(key$actual)`. The methods allowing harder flaws claim `r pct_span(key$harder)`: closer, but still too high in every case here. Chao is meant as a lower bound on the total number of flaws. The mistake is reading it as the total, which turns a minimum into a promise of near completeness.
+
+## How far each method gets {#methods-reach}
+
+```{r fig-methods}
+#| fig-height: 9
+#| fig-cap: !expr 'paste0("Every point estimate is below the true ", params$true_total, " flaws. Methods that allow harder flaws have much wider ranges.")'
+#| fig-alt: !expr 'paste0("Four panels, one per method, each showing estimated total flaws and a range for four models against a line at ", params$true_total, ". The first two panels have narrow ranges far below the line. The last two have wide ranges, some crossing it, and two with no useful upper limit.")'
+fig_methods(res$estimates, params$true_total)
+```
+
+**How to read the plot.** Each panel is one estimating method and each row one model. The dot is the estimated total number of flaws, and the bar is its `r pct(params$confidence)` range from resampling. The dashed line marks the true total of `r params$true_total`. An arrow means the range has no useful upper limit: the data cannot say how large the total might be.
+
+**What the plot tells you.** The first two methods are precise and wrong: their narrow ranges stop far short of `r params$true_total`. The other two admit more doubt, and some ranges reach the truth, but only by also allowing a wide spread of answers. A narrow range therefore says little about accuracy. It measures chance variation, not whether the method's assumption about hidden flaws is right.
+
+Two warnings apply to every range here:
+
+-   They treat flaws as independent. The flaws sit in `r params$tasks` tasks, so true uncertainty is probably wider.
+-   They cover sampling noise, not a wrong assumption about hidden flaws.
+
+## Flaws the audit missed but others found {#others}
+
+```{r tbl-others}
+#| tbl-cap: "Flaws missed by one model but proved by another"
+res$basic |>
+  select(model, found, share_all3, missed, missed_found_by_others_min) |>
+  gt_house() |>
+  gt::fmt_percent(columns = share_all3, decimals = 0) |>
+  gt::cols_label(model = "Model", found = "Found", share_all3 = "Found in all three runs",
+                 missed = "Missed", missed_found_by_others_min = "Missed, but proved by another model (at least)")
+```
+
+**How to read the table.** Each row is one model. "Found in all three runs" is the share of its finds that every run turned up. The last column counts flaws that this model missed in all three runs but that at least one other model proved with a working exploit. It is a minimum, worked out from the published total found by all `r params$models_in_paper` models together.
+
+**What the table tells you.** Fewer than half of each model's finds appeared in all three runs, so the runs did not simply repeat each other. Yet the estimates still suggested little was left. At least `r span(key$others)` of the missed flaws were findable, because another model found them. Using a different tool could reach flaws that repeating the same one did not, though this study does not test how well.
+
+## Why the counts cannot settle it {#cannot-settle}
+
+Different assumptions about the unfound flaws can explain the same three-run results and still give [different totals](https://doi.org/10.1111/j.0006-341X.2003.00129.x). Below, four [published variants](https://www.jstatsoft.org/article/view/v019i05) of one method fit each model's counts equally well.
+
+```{r fig-same-fit}
+#| fig-cap: "Four variants fit the same counts equally well but give different totals."
+#| fig-alt: !expr 'paste0("For each of four models, four differently shaped markers on one line show four estimated totals, spread widely apart. A dashed line marks the true total of ", params$true_total, ".")'
+fig_same_fit(res$mth_variants, params$true_total)
+```
+
+**How to read the plot.** Each row is one model. The four symbols are four variants of an estimate, named as in the software that computes them. Each symbol's position is its estimated total, and the dashed line is the true total. All four symbols in a row match the observed counts exactly as closely as one another, so the data gives no reason to prefer any of them.
+
+**What the plot tells you.** The answer depends on an assumption that cannot be checked from the audit results. Not every estimate falls short: one variant gives `r num(gamma_glm$total)` for GLM-5.4, above the true `r params$true_total`. But a team with no known total could not tell which variant to believe. Choosing the one that lands close requires knowing the answer in advance, which real audits never do.
+
+A second explanation: some flaws may have no chance of being found by that model. Setting the total to `r params$true_total` fits the counts just as well.
+
+```{r tbl-blind}
+#| tbl-cap: "The blind-spot explanation"
+res$blind_spot |>
+  filter(story == "beta-binomial + blind spot") |>
+  left_join(res$estimates |> filter(estimator == "beta_binomial") |> select(model, N_hat),
+            by = join_by(model)) |>
+  select(model, N_hat, total, blind_share) |>
+  gt_house() |>
+  gt::fmt_number(columns = c(N_hat, total), decimals = 0) |>
+  gt::fmt_percent(columns = blind_share, decimals = 0) |>
+  gt::cols_label(model = "Model", N_hat = "Total with no blind spot",
+                 total = "Total with a blind spot", blind_share = "Share that could never be found")
+```
+
+```{r}
+#| include: false
+blind <- res$blind_spot |> filter(story == "beta-binomial + blind spot")
+```
+
+**How to read the table.** Each row is one model. The second column is the estimate if every flaw had some chance of being found. The third assumes the true total instead. The last column is the share of flaws that would then need to be impossible for that model to find. Both versions match the three-run results equally closely.
+
+**What the table tells you.** A blind spot of `r pct_span(blind$blind_share)` of all flaws is one explanation the data cannot rule out. It is not a finding: the study does not show that such flaws exist. It shows that repeating the same audit cannot reveal whether they do. Only an outside check, such as planted flaws or a different kind of review, can test for that.
