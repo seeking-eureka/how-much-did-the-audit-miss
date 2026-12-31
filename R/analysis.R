@@ -15,13 +15,15 @@ build_results <- function(params, overlaps) {
       actual_coverage = D / truth, missed = truth - D,
       missed_found_by_others_min = params$pooled_found - D,
       avg_new_in_last_run = f[1] / 3, new_last_run_share = f[1] / 3 / D,
-      share_all3 = f[3] / D
+      share_all3 = f[3] / D,
+      pair_overlap_min = min(pair_overlap(v)), pair_overlap_max = max(pair_overlap(v))
     )
   }) |>
     purrr::list_rbind()
 
   estimates <- estimate_all(V) |>
-    bootstrap_intervals(V, params$bootstrap_reps, params$confidence, params$seed) |>
+    bootstrap_intervals(V, params$bootstrap_reps, params$confidence, params$seed,
+                        params$signoff_confidence) |>
     dplyr::mutate(
       actual_coverage = found / truth,
       covers_truth = lo <= truth & hi >= truth,
@@ -57,15 +59,25 @@ build_results <- function(params, overlaps) {
     basic = basic,
     estimates = estimates,
     mth_variants = mth_variants(V),
+    jackknife = jackknife(V),
+    grouping = grouping_stress(V, c("equal_catch", "chao"), params$grouping_design_effects,
+                               params$bootstrap_reps, params$confidence, params$seed,
+                               params$signoff_confidence),
     blind_spot = blind_spot(V, truth, params$quadrature_nodes),
     pass_marks = pass_marks,
     pass_examples = pass_examples,
     pass_curve = pass_curve,
     planted_bias = planted_bias,
     signoff_by_model = signoff,
-    signoff_rules = dplyr::summarise(signoff, p_sign_off = mean(p_sign_off), .by = c(rule, target)),
+    signoff_rules = dplyr::summarise(signoff, dplyr::across(c(p_sign_off, p_sign_off_point), mean),
+                                     .by = c(rule, target)),
     simulation = run_simulation(truth, params$sim_spread, params$sim_blind_share, params$sim_runs,
                                 params$sim_reps, params$sim_mean_recall,
-                                params$quadrature_nodes, params$seed)
+                                params$quadrature_nodes, params$seed),
+    signoff_simulation = run_signoff_simulation(
+      tibble::tibble(spread = params$signoff_sim_spread, blind = params$signoff_sim_blind,
+                     reachable_coverage = params$signoff_sim_reachable),
+      truth, params$headline_target, params$rule_planted_size, conf,
+      params$signoff_sim_reps, params$signoff_sim_boot, params$quadrature_nodes, params$seed)
   )
 }

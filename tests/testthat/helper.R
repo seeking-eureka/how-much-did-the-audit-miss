@@ -1,6 +1,6 @@
 suppressPackageStartupMessages(library(dplyr))
 root <- testthat::test_path("..", "..")
-for (f in c("estimators.R", "planted.R", "simulate.R", "analysis.R")) source(file.path(root, "R", f))
+for (f in c("estimators.R", "planted.R", "simulate.R", "signoff_simulation.R", "analysis.R")) source(file.path(root, "R", f))
 params <- read_params(file.path(root, "params.yaml"))
 overlaps <- read_overlaps(file.path(root, "data", "overlaps.csv"))
 V <- count_list(overlaps)

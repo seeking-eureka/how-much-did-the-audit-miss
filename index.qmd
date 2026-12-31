@@ -13,6 +13,10 @@ execute:
 source("R/00_setup.R")
 source("R/figures.R")
 n_models <- c("one", "two", "three", "four", "five", "six")[length(MODELS)]
+alt_claim <- paste0("Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between ", pct_span(key$actual), ". A triangle marks the much higher share a common estimate implies, between ", pct_span(est_of("equal_catch")$claimed_coverage), ".")
+guide_target <- params$headline_target
+guide_size <- params$rule_planted_size
+guide_mark <- res$pass_marks$min_found[res$pass_marks$planted == guide_size & res$pass_marks$target == guide_target]
 ```
 
 ## Introduction
@@ -25,29 +29,40 @@ We tested it with published results from the [CyberPlayground benchmark](https:/
 
 Other estimates, which allow some flaws to be harder to find, said `r pct_span(key$harder)`. That is closer but still too high, and it rests on an assumption the data cannot check.
 
+::: {.fig-narrow}
+```{r claim-narrow}
+#| fig-width: 3.6
+#| fig-height: 4.2
+#| fig-alt: !expr alt_claim
+fig_claim_vs_found(res$estimates, narrow = TRUE)
+```
+:::
+
+::: {.has-narrow}
 ```{r fig-claim}
 #| fig-height: 4
-#| fig-cap: !expr 'paste0("All four audits claimed about ", pct_span(est_of("equal_catch")$claimed_coverage), " coverage but found ", pct_span(key$actual), " of the planted flaws.")'
-#| fig-alt: !expr 'paste0("Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between ", pct_span(key$actual), ". A triangle marks the much higher share claimed, between ", pct_span(est_of("equal_catch")$claimed_coverage), ".")'
+#| fig-cap: !expr 'paste0("A common overlap estimate put coverage at about ", pct_span(est_of("equal_catch")$claimed_coverage), " for all four audits, which had found ", pct_span(key$actual), " of the planted flaws.")'
+#| fig-alt: !expr alt_claim
 fig_claim_vs_found(res$estimates)
 ```
+:::
 
-**How to read the plot.** Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the three audits actually found. The blue triangle shows what they appeared to have found, using a common estimate that treats every flaw as equally easy to find. The line between them is the gap a team would not see, because in real code nobody knows the true total.
+**How to read the plot.** Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the audits actually found. The blue triangle shows what a common estimate, treating every flaw as equally easy to find, implied. It is the most optimistic of the four methods tested. The line between them is the gap a team would not see, because real code has no known total.
 
-**What the plot tells you.** In every case the audits appeared nearly complete, at `r pct_span(est_of("equal_catch")$claimed_coverage)`, while finding only `r pct_span(key$actual)` of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.
+**What the plot tells you.** In every case this estimate made the audits look nearly complete, at `r pct_span(est_of("equal_catch")$claimed_coverage)`, while finding only `r pct_span(key$actual)` of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.
 
 ## What this means
 
-Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least `r span(key$others)` flaws that its own three runs missed, so those flaws could be found.
+Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least `r span(key$others)` flaws that its own three runs missed, so those flaws could be found. Narrower audits of smaller pieces may find more, at a higher cost.
 
-Ask for a planted-flaw check instead: hide known flaws, run the audit, and count how many it finds. It measures coverage directly, **if** the hidden flaws are as hard to find as real ones.
+Ask for a planted-flaw check instead: hide known flaws in an isolated copy of the code, run the audit, and count how many it finds. It measures coverage directly, **if** the hidden flaws are as hard to find as real ones.
 
 Read more: [the evidence](evidence.qmd), [how the planted-flaw check works](control.qmd), and [the methods](methods.qmd).
 
 ## Three questions for the board
 
 1.  How do we know what the audit missed, other than by running it again?
-2.  When we hid known flaws, how many did it find, and how many did we hide?
+2.  When we hid known flaws, how many did it find, and how many did we hide? As a guide, supporting an `r pct(guide_target)` target takes at least `r guide_mark` found of `r guide_size` planted.
 3.  Who confirmed that the hidden flaws were as hard to find as real ones?
 
 ::: {.callout-important icon="false"}

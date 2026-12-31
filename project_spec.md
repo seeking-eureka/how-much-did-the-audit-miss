@@ -22,3 +22,4 @@ Word limits cover body text only, not reader notes, captions or tables.
 - `params.yaml` and `run_all.R` at the root (not `config/`, `scripts/`).
 - Tidyverse style, `renv`; left sidebar, logo, footer, license page; Introduction section and no abstract.
 - The four frequentist estimators are kept, although the R guide prefers Bayesian models: they are what the study tests.
+- From the 2026-12-31 review: `run_all.R` runs the tests and a failure blocks the render, including on the Reproducibility page (`stop_on_failure = TRUE`, unlike the skill template). Figures have a second, narrow drawing for phones. The publication date stays 2027-01-07.

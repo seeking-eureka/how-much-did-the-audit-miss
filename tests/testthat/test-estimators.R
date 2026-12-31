@@ -39,10 +39,34 @@ test_that("Chao is NA when nothing was found exactly twice", {
 
 test_that("the estimators never see the true total", {
   other <- modifyList(params, list(true_total = params$true_total + 100,
-                                   bootstrap_reps = 50, sim_reps = 2))
-  base <- modifyList(params, list(bootstrap_reps = 50, sim_reps = 2))
+                                   bootstrap_reps = 50, sim_reps = 2,
+                                   signoff_sim_reps = 2, signoff_sim_boot = 2))
+  base <- modifyList(params, list(bootstrap_reps = 50, sim_reps = 2,
+                                  signoff_sim_reps = 2, signoff_sim_boot = 2))
   a <- build_results(base, overlaps)
   b <- build_results(other, overlaps)
   expect_equal(a$estimates[c("N_hat", "lo", "hi")], b$estimates[c("N_hat", "lo", "hi")])
   expect_true(all(b$estimates$actual_coverage < a$estimates$actual_coverage))
+})
+
+test_that("beta-binomial fit agrees with its closed form", {
+  for (m in names(V)) {
+    expect_equal(est_beta_binomial(V[[m]]), beta_binomial_closed(V[[m]]), tolerance = 1e-6)
+  }
+})
+
+test_that("closed-form totals match the reference values", {
+  expect_equal(unname(purrr::map_dbl(V, beta_binomial_closed)),
+               c(402.114, 347.558, 327.926, 308.000), tolerance = 2e-6)
+})
+
+test_that("jackknife totals match the worked values", {
+  d <- jackknife(V)
+  expect_equal(round(d$N_hat[d$order == 1], 1), c(345.0, 329.0, 322.7, 275.7))
+  expect_equal(round(d$N_hat[d$order == 2], 1), c(360.3, 340.3, 333.7, 287.8))
+})
+
+test_that("pairwise overlap matches the worked values", {
+  r <- purrr::map(V, \(v) round(range(pair_overlap(v)), 3))
+  expect_equal(unname(r), list(c(0.634, 0.737), c(0.656, 0.777), c(0.577, 0.776), c(0.638, 0.740)))
 })

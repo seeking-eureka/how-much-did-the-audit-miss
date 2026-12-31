@@ -9,7 +9,8 @@ params <- read_params()
 
 result_names <- c("basic", "estimates", "mth_variants", "blind_spot", "pass_marks",
                   "pass_examples", "pass_curve", "planted_bias", "signoff_by_model",
-                  "signoff_rules", "simulation")
+                  "signoff_rules", "simulation", "jackknife", "grouping",
+                  "signoff_simulation")
 res <- purrr::set_names(result_names) |>
   purrr::map(\(n) readr::read_csv(file.path("results", paste0(n, ".csv")), show_col_types = FALSE))
 

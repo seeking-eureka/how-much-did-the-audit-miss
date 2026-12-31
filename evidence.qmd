@@ -14,7 +14,7 @@ gamma_glm <- res$mth_variants |> filter(model == "GLM-5.4", variant == "Gamma3.5
 
 Each model audited the same code three times. We counted which flaws each run found, then applied four standard ways of estimating "how many are left?". The benchmark's authors planted `r params$true_total` flaws, so every estimate can be checked.
 
-## What each audit claimed {#claimed}
+## What each estimate claimed {#claimed}
 
 ```{r tbl-claimed}
 #| tbl-cap: "Claimed and actual coverage after three runs"
@@ -38,12 +38,23 @@ res$basic |>
 
 ## How far each method gets {#methods-reach}
 
+::: {.fig-narrow}
+```{r methods-narrow}
+#| fig-width: 3.6
+#| fig-height: 9
+#| fig-alt: !expr 'paste0("Four panels, one per method, each showing estimated total flaws and a range for four models against a line at ", params$true_total, ". The first two panels have narrow ranges far below the line. The last two have wide ranges, some crossing it, and two with no useful upper limit.")'
+fig_methods(res$estimates, params$true_total, narrow = TRUE)
+```
+:::
+
+::: {.has-narrow}
 ```{r fig-methods}
 #| fig-height: 9
 #| fig-cap: !expr 'paste0("Every point estimate is below the true ", params$true_total, " flaws. Methods that allow harder flaws have much wider ranges.")'
 #| fig-alt: !expr 'paste0("Four panels, one per method, each showing estimated total flaws and a range for four models against a line at ", params$true_total, ". The first two panels have narrow ranges far below the line. The last two have wide ranges, some crossing it, and two with no useful upper limit.")'
 fig_methods(res$estimates, params$true_total)
 ```
+:::
 
 **How to read the plot.** Each panel is one estimating method and each row one model. The dot is the estimated total number of flaws, and the bar is its `r pct(params$confidence)` range from resampling. The dashed line marks the true total of `r params$true_total`. An arrow means the range has no useful upper limit: the data cannot say how large the total might be.
 
@@ -55,6 +66,8 @@ Two warnings apply to every range here:
 -   They cover sampling noise, not a wrong assumption about hidden flaws.
 
 ## Flaws the audit missed but others found {#others}
+
+The runs overlapped a good deal. For each model, `r pct_span(c(res$basic$pair_overlap_min, res$basic$pair_overlap_max))` of one run's finds reappeared in any given other run, even though fewer than half appeared in all three.
 
 ```{r tbl-others}
 #| tbl-cap: "Flaws missed by one model but proved by another"
@@ -72,13 +85,24 @@ res$basic |>
 
 ## Why the counts cannot settle it {#cannot-settle}
 
-Different assumptions about the unfound flaws can explain the same three-run results and still give [different totals](https://doi.org/10.1111/j.0006-341X.2003.00129.x). Below, four [published variants](https://www.jstatsoft.org/article/view/v019i05) of one method fit each model's counts equally well.
+Different assumptions about the unfound flaws can explain the same three-run results and still give [different totals](https://doi.org/10.1111/j.0006-341X.2003.00129.x). Below, four [published variants](https://www.jstatsoft.org/article/view/v019i05) of one method fit each model's counts equally well. With three runs this had to happen: each variant adds one free term for how often finds repeat across runs, so all four fit identically. With more runs their fits can differ.
 
+::: {.fig-narrow}
+```{r same-fit-narrow}
+#| fig-width: 3.6
+#| fig-height: 4.4
+#| fig-alt: !expr 'paste0("For each of four models, four differently shaped markers on one line show four estimated totals, spread widely apart. A dashed line marks the true total of ", params$true_total, ".")'
+fig_same_fit(res$mth_variants, params$true_total, narrow = TRUE)
+```
+:::
+
+::: {.has-narrow}
 ```{r fig-same-fit}
 #| fig-cap: "Four variants fit the same counts equally well but give different totals."
 #| fig-alt: !expr 'paste0("For each of four models, four differently shaped markers on one line show four estimated totals, spread widely apart. A dashed line marks the true total of ", params$true_total, ".")'
 fig_same_fit(res$mth_variants, params$true_total)
 ```
+:::
 
 **How to read the plot.** Each row is one model. The four symbols are four variants of an estimate, named as in the software that computes them. Each symbol's position is its estimated total, and the dashed line is the true total. All four symbols in a row match the observed counts exactly as closely as one another, so the data gives no reason to prefer any of them.
 
@@ -108,3 +132,5 @@ blind <- res$blind_spot |> filter(story == "beta-binomial + blind spot")
 **How to read the table.** Each row is one model. The second column is the estimate if every flaw had some chance of being found. The third assumes the true total instead. The last column is the share of flaws that would then need to be impossible for that model to find. Both versions match the three-run results equally closely.
 
 **What the table tells you.** A blind spot of `r pct_span(blind$blind_share)` of all flaws is one explanation the data cannot rule out. It is not a finding: the study does not show that such flaws exist. It shows that repeating the same audit cannot reveal whether they do. Only an outside check, such as planted flaws or a different kind of review, can test for that.
+
+A third explanation is that agents stop early. The [benchmark's authors](https://arxiv.org/abs/2612.18102) report that `r params$paper_voluntary_pct`% of runs ended voluntarily before the time limit, and that recall on memory-safety tasks fell from `r params$paper_recall_few_pct`% with one to `r params$paper_few_flaws_max` flaws to `r params$paper_recall_many_pct`% with `r params$paper_many_flaws_min` or more. Auditing targets separately raised recall from `r params$paper_joint_recall_pct`% to `r params$paper_split_recall_pct`%, though the split runs cost `r params$paper_split_cost_low` to `r params$paper_split_cost_high` times as much and the authors note that the test does not isolate early stopping.

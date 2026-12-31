@@ -8,11 +8,22 @@ tasks: 178               # source: audit tasks
 projects: 90             # source: open-source projects
 models_in_paper: 9       # source
 pooled_percent: 79.8     # source
+# source (sections 6.3 and Appendix D.3): why audits may stop short
+paper_voluntary_pct: 93.4       # runs ending before the 2-hour cap
+paper_few_flaws_max: 3          # "tasks with 1 to 3 bugs" (memory-safety suite)
+paper_many_flaws_min: 7         # "tasks with 7 or more"
+paper_recall_few_pct: 63.7
+paper_recall_many_pct: 35.9
+paper_joint_recall_pct: 27.7    # same targets audited together
+paper_split_recall_pct: 35.2    # and audited separately
+paper_split_cost_low: 11.7      # cost of split runs, times the joint run
+paper_split_cost_high: 17.5
 
 # --- analysis settings (assumption) ---
 seed: 20261230
 confidence: 0.95                 # two-sided level of the bootstrap intervals
-bootstrap_reps: 2000
+bootstrap_reps: 20000
+grouping_design_effects: [2, 4] # stress test for flaws grouped in tasks; the true grouping is not published
 unbounded_ratio: 3               # display rule: upper end above this multiple of the estimate is "no useful upper limit"
 coverage_targets: [0.70, 0.80, 0.90]
 headline_target: 0.80
@@ -24,7 +35,7 @@ rule_planted_size: 50            # control set used in the sign-off comparison
 true_coverage_examples: [0.85, 0.90, 0.95]
 curve_sizes: [20, 50, 100]
 odds_ratios: [0.5, 1, 2, 4]      # odds of finding a planted flaw relative to a real one
-bias_coverage_examples: [0.569, 0.80]
+bias_coverage_examples: [0.569, 0.80]   # 0.569 is a result, not a choice: the highest actual coverage (GLM-5.4)
 last_run_threshold: 0.10         # "last run added under this share of new flaws"
 
 # --- simulation (assumption) ---
@@ -34,3 +45,11 @@ sim_spread: [0, 1, 2, 3]
 sim_blind_share: [0, 0.10, 0.20]
 sim_runs: [3, 5, 10]
 quadrature_nodes: 81             # Gauss-Hermite nodes for the logit-normal integrals
+
+# --- simulated sign-off comparison (assumption) ---
+signoff_sim_reps: 400
+signoff_sim_boot: 500
+# One case per position in the three lists below
+signoff_sim_spread: [1, 1, 1, 1]                   # how much flaws differ in difficulty
+signoff_sim_blind: [0, 0, 0, 0.25]                 # share no run can find
+signoff_sim_reachable: [0.70, 0.90, 0.95, 0.95]    # coverage of the reachable flaws

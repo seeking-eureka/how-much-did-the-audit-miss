@@ -43,14 +43,17 @@ signoff_by_model <- function(est, V, targets, true_total, m, confidence, last_ru
         model = model,
         rule = c(e$estimator, "planted"),
         target = t,
-        p_sign_off = c(as.numeric(!is.na(e$claimed_coverage) & e$claimed_coverage >= t),
-                       p_pass_audit(D, true_total, m, t, confidence))
+        p_sign_off = c(as.numeric(!is.na(e$hi_one_sided) & D / e$hi_one_sided >= t),
+                       p_pass_audit(D, true_total, m, t, confidence)),
+        p_sign_off_point = c(as.numeric(!is.na(e$claimed_coverage) & e$claimed_coverage >= t),
+                             p_pass_audit(D, true_total, m, t, confidence))
       )
     }) |>
       purrr::list_rbind()
     # Average over which of the three runs comes last; this rule has no target
     last <- tibble::tibble(model = model, rule = "few_new_in_last_run", target = NA_real_,
-                           p_sign_off = mean(v[1:3] / D < last_run_threshold))
+                           p_sign_off = mean(v[1:3] / D < last_run_threshold)) |>
+      dplyr::mutate(p_sign_off_point = p_sign_off)
     dplyr::bind_rows(by_target, last)
   }) |>
     purrr::list_rbind()

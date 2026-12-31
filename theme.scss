@@ -23,9 +23,26 @@
 
 /* Wide tables scroll inside their own block on narrow screens */
 .cell-output-display { overflow-x: auto; }
-.gt_table td, .gt_table th { overflow-wrap: anywhere; }
-@media (max-width: 767px) { .gt_table td, .gt_table th { overflow-wrap: normal; } }
+@media (max-width: 767px) {
+  /* Tighter, smaller tables so wide ones fit a phone without scrolling */
+  .gt_table td, .gt_table th { font-size: 11.5px !important; padding-left: 3px !important; padding-right: 3px !important; }
+  #data .gt_table td { overflow-wrap: anywhere; }
+}
 
 /* Show plots at 560 px (100 px per inch of fig-width) so their text matches the
    tables; on narrower screens they shrink to fit */
 .cell-output-display img.img-fluid { display: block; width: 560px; max-width: 100%; height: auto; margin: 0 auto; }
+
+/* Phones: wide Markdown tables and formulas scroll inside their own block */
+@media (max-width: 767px) {
+  main table:not(.gt_table) { display: block; overflow-x: auto; }
+  mjx-container, .math.display { max-width: 100%; overflow-x: auto; }
+}
+
+/* Phones get a narrower drawing of each figure, so its text stays readable */
+.fig-narrow { display: none; }
+@media (max-width: 767px) {
+  .fig-narrow { display: block; }
+  .fig-narrow .cell-output-display img.img-fluid { width: 360px; }
+  .has-narrow .cell-output-display img.img-fluid { display: none; }
+}
