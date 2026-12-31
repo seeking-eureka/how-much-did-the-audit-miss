@@ -81,7 +81,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-732e84dc1a9689450ec2b83bbdaafddc.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-b49a19d0d9e478467724414a26586e59.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script src="site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
 <link href="site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
 <link href="site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
@@ -219,34 +219,47 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>A security team runs the same AI code audit three times. It uses the overlap between the runs to estimate how many flaws are left, and the answer is “very few”. Is that a safe conclusion?</p>
 <p>We tested it with published results from the <a href="https://arxiv.org/abs/2612.18102">CyberPlayground benchmark</a>, which planted 501 known flaws in real codebases and reported what three repeat audits found, for four AI models. Because the true total is known, the estimates can be checked. Here, “found” means the model proved the flaw with a working exploit.</p>
 <p>Other estimates, which allow some flaws to be harder to find, said 71–82%. That is closer but still too high, and it rests on an assumption the data cannot check.</p>
+<div class="fig-narrow">
 <div class="cell">
 <div class="cell-output-display">
-<div id="fig-claim" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between 45–57%. A triangle marks the much higher share claimed, between 96–97%.">
+<div>
+<figure class="figure">
+<p><a href="index_files/figure-html/claim-narrow-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1"><img src="index_files/figure-html/claim-narrow-1.png" class="img-fluid figure-img" alt="Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between 45–57%. A triangle marks the much higher share a common estimate implies, between 96–97%." width="540"></a></p>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<div class="has-narrow">
+<div class="cell">
+<div class="cell-output-display">
+<div id="fig-claim" class="quarto-float quarto-figure quarto-figure-center anchored" alt="Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between 45–57%. A triangle marks the much higher share a common estimate implies, between 96–97%.">
 <figure class="quarto-float quarto-float-fig figure">
 <div aria-describedby="fig-claim-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<a href="index_files/figure-html/fig-claim-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="Figure&nbsp;1: All four audits claimed about 96–97% coverage but found 45–57% of the planted flaws."><img src="index_files/figure-html/fig-claim-1.png" class="img-fluid figure-img" alt="Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between 45–57%. A triangle marks the much higher share claimed, between 96–97%." width="840"></a>
+<a href="index_files/figure-html/fig-claim-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="Figure&nbsp;1: A common overlap estimate put coverage at about 96–97% for all four audits, which had found 45–57% of the planted flaws."><img src="index_files/figure-html/fig-claim-1.png" class="img-fluid figure-img" alt="Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between 45–57%. A triangle marks the much higher share a common estimate implies, between 96–97%." width="840"></a>
 </div>
 <figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-claim-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Figure&nbsp;1: All four audits claimed about 96–97% coverage but found 45–57% of the planted flaws.
+Figure&nbsp;1: A common overlap estimate put coverage at about 96–97% for all four audits, which had found 45–57% of the planted flaws.
 </figcaption>
 </figure>
 </div>
 </div>
 </div>
-<p><strong>How to read the plot.</strong> Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the three audits actually found. The blue triangle shows what they appeared to have found, using a common estimate that treats every flaw as equally easy to find. The line between them is the gap a team would not see, because in real code nobody knows the true total.</p>
-<p><strong>What the plot tells you.</strong> In every case the audits appeared nearly complete, at 96–97%, while finding only 45–57% of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.</p>
+</div>
+<p><strong>How to read the plot.</strong> Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the audits actually found. The blue triangle shows what a common estimate, treating every flaw as equally easy to find, implied. It is the most optimistic of the four methods tested. The line between them is the gap a team would not see, because real code has no known total.</p>
+<p><strong>What the plot tells you.</strong> In every case this estimate made the audits look nearly complete, at 96–97%, while finding only 45–57% of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.</p>
 </section>
 <section id="what-this-means" class="level2">
 <h2 class="anchored" data-anchor-id="what-this-means">What this means</h2>
-<p>Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least 115–173 flaws that its own three runs missed, so those flaws could be found.</p>
-<p>Ask for a planted-flaw check instead: hide known flaws, run the audit, and count how many it finds. It measures coverage directly, <strong>if</strong> the hidden flaws are as hard to find as real ones.</p>
+<p>Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least 115–173 flaws that its own three runs missed, so those flaws could be found. Narrower audits of smaller pieces may find more, at a higher cost.</p>
+<p>Ask for a planted-flaw check instead: hide known flaws in an isolated copy of the code, run the audit, and count how many it finds. It measures coverage directly, <strong>if</strong> the hidden flaws are as hard to find as real ones.</p>
 <p>Read more: <a href="./evidence.html">the evidence</a>, <a href="./control.html">how the planted-flaw check works</a>, and <a href="./methods.html">the methods</a>.</p>
 </section>
 <section id="three-questions-for-the-board" class="level2">
 <h2 class="anchored" data-anchor-id="three-questions-for-the-board">Three questions for the board</h2>
 <ol type="1">
 <li>How do we know what the audit missed, other than by running it again?</li>
-<li>When we hid known flaws, how many did it find, and how many did we hide?</li>
+<li>When we hid known flaws, how many did it find, and how many did we hide? As a guide, supporting an 80% target takes at least 45 found of 50 planted.</li>
 <li>Who confirmed that the hidden flaws were as hard to find as real ones?</li>
 </ol>
 <div class="callout callout-style-default callout-important no-icon callout-titled">
@@ -825,52 +838,67 @@ Figure&nbsp;1: All four audits claimed about 96–97% coverage but found 45–57
 <span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"R/00_setup.R"</span>)</span>
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"R/figures.R"</span>)</span>
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>n_models <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"one"</span>, <span class="st">"two"</span>, <span class="st">"three"</span>, <span class="st">"four"</span>, <span class="st">"five"</span>, <span class="st">"six"</span>)[<span class="fu">length</span>(MODELS)]</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="fu">## Introduction</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>**The two common estimates said at least `r key$common_floor` of flaws were found. The real figure was `r pct_span(key$actual)`.**</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>alt_claim <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between "</span>, <span class="fu">pct_span</span>(key<span class="sc">$</span>actual), <span class="st">". A triangle marks the much higher share a common estimate implies, between "</span>, <span class="fu">pct_span</span>(<span class="fu">est_of</span>(<span class="st">"equal_catch"</span>)<span class="sc">$</span>claimed_coverage), <span class="st">"."</span>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>guide_target <span class="ot">&lt;-</span> params<span class="sc">$</span>headline_target</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>guide_size <span class="ot">&lt;-</span> params<span class="sc">$</span>rule_planted_size</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>guide_mark <span class="ot">&lt;-</span> res<span class="sc">$</span>pass_marks<span class="sc">$</span>min_found[res<span class="sc">$</span>pass_marks<span class="sc">$</span>planted <span class="sc">==</span> guide_size <span class="sc">&amp;</span> res<span class="sc">$</span>pass_marks<span class="sc">$</span>target <span class="sc">==</span> guide_target]</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>A security team runs the same AI code audit three times. It uses the overlap between the runs to estimate how many flaws are left, and the answer is "very few". Is that a safe conclusion?</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="fu">## Introduction</span></span>
 <span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>We tested it with published results from the <span class="co">[</span><span class="ot">CyberPlayground benchmark</span><span class="co">](https://arxiv.org/abs/2612.18102)</span>, which planted <span class="in">`r params$true_total`</span> known flaws in real codebases and reported what three repeat audits found, for <span class="in">`r n_models`</span> AI models. Because the true total is known, the estimates can be checked. Here, "found" means the model proved the flaw with a working exploit.</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>**The two common estimates said at least `r key$common_floor` of flaws were found. The real figure was `r pct_span(key$actual)`.**</span>
 <span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>Other estimates, which allow some flaws to be harder to find, said <span class="in">`r pct_span(key$harder)`</span>. That is closer but still too high, and it rests on an assumption the data cannot check.</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>A security team runs the same AI code audit three times. It uses the overlap between the runs to estimate how many flaws are left, and the answer is "very few". Is that a safe conclusion?</span>
 <span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fig-claim}</span></span>
-<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
-<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: !expr 'paste0("All four audits claimed about ", pct_span(est_of("equal_catch")$claimed_coverage), " coverage but found ", pct_span(key$actual), " of the planted flaws.")'</span></span>
-<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-alt: !expr 'paste0("Dot plot with one row for each of four AI models. A circle marks the share of flaws actually found, between ", pct_span(key$actual), ". A triangle marks the much higher share claimed, between ", pct_span(est_of("equal_catch")$claimed_coverage), ".")'</span></span>
-<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="fu">fig_claim_vs_found</span>(res<span class="sc">$</span>estimates)</span>
-<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>**How to read the plot.** Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the three audits actually found. The blue triangle shows what they appeared to have found, using a common estimate that treats every flaw as equally easy to find. The line between them is the gap a team would not see, because in real code nobody knows the true total.</span>
-<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>**What the plot tells you.** In every case the audits appeared nearly complete, at <span class="in">`r pct_span(est_of("equal_catch")$claimed_coverage)`</span>, while finding only <span class="in">`r pct_span(key$actual)`</span> of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.</span>
-<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="fu">## What this means</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>We tested it with published results from the <span class="co">[</span><span class="ot">CyberPlayground benchmark</span><span class="co">](https://arxiv.org/abs/2612.18102)</span>, which planted <span class="in">`r params$true_total`</span> known flaws in real codebases and reported what three repeat audits found, for <span class="in">`r n_models`</span> AI models. Because the true total is known, the estimates can be checked. Here, "found" means the model proved the flaw with a working exploit.</span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>Other estimates, which allow some flaws to be harder to find, said <span class="in">`r pct_span(key$harder)`</span>. That is closer but still too high, and it rests on an assumption the data cannot check.</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>::: {.fig-narrow}</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="in">```{r claim-narrow}</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 3.6</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4.2</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-alt: !expr alt_claim</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="fu">fig_claim_vs_found</span>(res<span class="sc">$</span>estimates, <span class="at">narrow =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>:::</span>
 <span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least <span class="in">`r span(key$others)`</span> flaws that its own three runs missed, so those flaws could be found.</span>
-<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>Ask for a planted-flaw check instead: hide known flaws, run the audit, and count how many it finds. It measures coverage directly, **if** the hidden flaws are as hard to find as real ones.</span>
-<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>Read more: <span class="co">[</span><span class="ot">the evidence</span><span class="co">](evidence.qmd)</span>, <span class="co">[</span><span class="ot">how the planted-flaw check works</span><span class="co">](control.qmd)</span>, and <span class="co">[</span><span class="ot">the methods</span><span class="co">](methods.qmd)</span>.</span>
-<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="fu">## Three questions for the board</span></span>
-<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>How do we know what the audit missed, other than by running it again?</span>
-<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>When we hid known flaws, how many did it find, and how many did we hide?</span>
-<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>Who confirmed that the hidden flaws were as hard to find as real ones?</span>
-<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>::: {.callout-important icon="false"}</span>
-<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="fu">## Limits of this study</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>::: {.has-narrow}</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a><span class="in">```{r fig-claim}</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 4</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-cap: !expr 'paste0("A common overlap estimate put coverage at about ", pct_span(est_of("equal_catch")$claimed_coverage), " for all four audits, which had found ", pct_span(key$actual), " of the planted flaws.")'</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-alt: !expr alt_claim</span></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a><span class="fu">fig_claim_vs_found</span>(res<span class="sc">$</span>estimates)</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>**How to read the plot.** Each row is one AI model, audited three times. The horizontal axis is the share of all planted flaws. The dark circle shows what the audits actually found. The blue triangle shows what a common estimate, treating every flaw as equally easy to find, implied. It is the most optimistic of the four methods tested. The line between them is the gap a team would not see, because real code has no known total.</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a>**What the plot tells you.** In every case this estimate made the audits look nearly complete, at <span class="in">`r pct_span(est_of("equal_catch")$claimed_coverage)`</span>, while finding only <span class="in">`r pct_span(key$actual)`</span> of the planted flaws. A board relying on the overlap figure would believe little was left to fix. These are four models on one benchmark, so the size of the gap should not be assumed for other tools or codebases. The warning is that overlap can look reassuring when it should not.</span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="fu">## What this means</span></span>
 <span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>It covers <span class="in">`r n_models`</span> models on one benchmark, three runs each, on the same flaws. These are not four independent studies.</span>
-<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>The <span class="in">`r params$true_total`</span> flaws were planted. Real flaws may be easier or harder to find.</span>
-<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>A "missed" flaw may have been noticed but not proven with a working exploit.</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a>Overlap between repeat audits is not proof of coverage. Some flaws may be so hard for a given tool that running it again does not reach them. For every model, other models proved at least <span class="in">`r span(key$others)`</span> flaws that its own three runs missed, so those flaws could be found. Narrower audits of smaller pieces may find more, at a higher cost.</span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a>Ask for a planted-flaw check instead: hide known flaws in an isolated copy of the code, run the audit, and count how many it finds. It measures coverage directly, **if** the hidden flaws are as hard to find as real ones.</span>
 <span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a>The <span class="co">[</span><span class="ot">full list of limitations</span><span class="co">](reproducibility.qmd#sec-limitations)</span> has three more.</span>
-<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>:::</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a>Read more: <span class="co">[</span><span class="ot">the evidence</span><span class="co">](evidence.qmd)</span>, <span class="co">[</span><span class="ot">how the planted-flaw check works</span><span class="co">](control.qmd)</span>, and <span class="co">[</span><span class="ot">the methods</span><span class="co">](methods.qmd)</span>.</span>
+<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a><span class="fu">## Three questions for the board</span></span>
+<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>How do we know what the audit missed, other than by running it again?</span>
+<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>When we hid known flaws, how many did it find, and how many did we hide? As a guide, supporting an <span class="in">`r pct(guide_target)`</span> target takes at least <span class="in">`r guide_mark`</span> found of <span class="in">`r guide_size`</span> planted.</span>
+<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>Who confirmed that the hidden flaws were as hard to find as real ones?</span>
+<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a>::: {.callout-important icon="false"}</span>
+<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a><span class="fu">## Limits of this study</span></span>
+<span id="cb1-70"><a href="#cb1-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-71"><a href="#cb1-71" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>It covers <span class="in">`r n_models`</span> models on one benchmark, three runs each, on the same flaws. These are not four independent studies.</span>
+<span id="cb1-72"><a href="#cb1-72" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>The <span class="in">`r params$true_total`</span> flaws were planted. Real flaws may be easier or harder to find.</span>
+<span id="cb1-73"><a href="#cb1-73" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>A "missed" flaw may have been noticed but not proven with a working exploit.</span>
+<span id="cb1-74"><a href="#cb1-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-75"><a href="#cb1-75" aria-hidden="true" tabindex="-1"></a>The <span class="co">[</span><span class="ot">full list of limitations</span><span class="co">](reproducibility.qmd#sec-limitations)</span> has three more.</span>
+<span id="cb1-76"><a href="#cb1-76" aria-hidden="true" tabindex="-1"></a>:::</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

@@ -46,11 +46,12 @@ test_that("no pass is possible with 10 planted flaws at the headline target", {
 test_that("sign-off ranking at the headline target matches, ties included", {
   d <- result("signoff_rules") |>
     filter(target == params$headline_target | rule == "few_new_in_last_run") |>
+    select(rule, target, p_sign_off_point) |>
     mutate(rule = ifelse(rule == "planted", "planted_50", rule)) |>
     inner_join(reference("signoff_rules"), by = join_by(rule), suffix = c("", "_ref"))
   expect_equal(nrow(d), 6)
-  expect_equal(rank(round(d$p_sign_off, 3)), rank(round(d$p_sign_off_ref, 3)))
-  expect_equal(d$p_sign_off, d$p_sign_off_ref, tolerance = 1e-3)
+  expect_equal(rank(round(d$p_sign_off_point, 3)), rank(round(d$p_sign_off, 3)))
+  expect_equal(d$p_sign_off_point, d$p_sign_off, tolerance = 1e-3)
 })
 
 test_that("simulation is within 5% and the control row barely overstates", {
@@ -62,4 +63,32 @@ test_that("simulation is within 5% and the control row barely overstates", {
   control <- d |> filter(spread == 0, blind == 0, runs == 3)
   expect_lt(control$overstate_equal, 0.01)
   expect_lt(control$overstate_chao, 0.01)
+})
+
+test_that("variants have two degrees of freedom and the reported p-values", {
+  d <- result("mth_variants")
+  expect_true(all(d$df == 2))
+  expect_equal(round(as.vector(tapply(d$p_value, factor(d$model, names(V)), mean)), 3),
+               c(0.723, 0.317, 0.018, 0.419))
+})
+
+test_that("no interval in the grouping stress test reaches the true total", {
+  expect_true(all(result("grouping")$hi < params$true_total))
+})
+
+test_that("proved counts in the paper's Table 3 are the first run's totals", {
+  d <- readr::read_csv(file.path(root, "data", "identified.csv"), show_col_types = FALSE)
+  expect_equal(d$proved, result("basic")$run1)
+  expect_true(all(d$identified >= d$proved))
+})
+
+test_that("the coverage example stored as a setting equals the computed value", {
+  expect_equal(params$bias_coverage_examples[1], round(max(result("basic")$actual_coverage), 3))
+})
+
+test_that("simulated sign-off: the planted check is not fooled by a blind spot", {
+  d <- result("signoff_simulation")
+  blind <- d[d$blind > 0, ]
+  expect_gt(blind$beta_binomial, 0.5)
+  expect_lt(blind$planted, 0.01)
 })

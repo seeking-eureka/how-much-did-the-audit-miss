@@ -64,27 +64,30 @@ res$estimates |>
 
 An upper end is labeled "no useful upper limit" when it exceeds `r params$unbounded_ratio` times the point estimate. This is a display rule chosen for this site, not a statistical test. The intervals treat flaws as independent although they are grouped in tasks, and they cover sampling noise only, not a wrong model for the unseen flaws.
 
+**Grouped flaws: a stress test.** The flaws sit in `r params$tasks` tasks, and the true grouping is not published. To see how much that could matter, we divided the seven counts by a design effect of `r paste(params$grouping_design_effects, collapse = " and then ")`, reran the bootstrap and scaled the totals back up, for equal chance and Chao only. The highest upper limit was `r num(max(res$grouping$hi[res$grouping$design_effect == min(params$grouping_design_effects)]))` at the smaller effect and `r num(max(res$grouping$hi))` overall, both far below `r params$true_total`. This probes the conclusion; it does not estimate the grouping.
+
 ## Same fit, different totals {#same-fit}
 
 This is the central technical point. @link2003 showed that reasonable heterogeneity models can predict essentially identical observations from populations of very different sizes: the population size is not identifiable without assumptions the data cannot check.
 
-**Published variants.** `Rcapture::closedp.t` [@baillargeon2007] reports four $M_{th}$ variants.
+**Published variants.** `Rcapture::closedp.t` [@baillargeon2007] reports four $M_{th}$ variants. With three runs it is a mathematical certainty that they fit identically: each variant adds one free term for how often finds repeat across runs. With more runs their fits can differ.
 
 ```{r tbl-mth}
 #| tbl-cap: "Estimated total flaws under four variants"
 res$mth_variants |>
-  mutate(deviance = mean(deviance), .by = model) |>
+  mutate(deviance = mean(deviance), p_value = mean(p_value), .by = model) |>
   tidyr::pivot_wider(names_from = variant, values_from = total) |>
-  relocate(deviance, .after = last_col()) |>
+  relocate(deviance, df, p_value, .after = last_col()) |>
   gt_house() |>
-  gt::fmt_number(columns = -c(model, deviance), decimals = 1) |>
-  gt::fmt_number(columns = deviance, decimals = 3) |>
-  gt::cols_label(model = "Model", deviance = "Shared deviance")
+  gt::fmt_number(columns = -c(model, deviance, df, p_value), decimals = 1) |>
+  gt::fmt_number(columns = c(deviance, p_value), decimals = 3) |>
+  gt::fmt_number(columns = df, decimals = 0) |>
+  gt::cols_label(model = "Model", deviance = "Shared deviance", df = "Degrees of freedom", p_value = "p-value")
 ```
 
-**How to read the table.** Each row is one model. The four middle columns are estimated total flaws under four variants that make different assumptions about how hard the unfound flaws are. These variants allow each run its own catch rate. "Shared deviance" measures the gap between fitted and observed counts: smaller means a closer fit, and it is the same for all four variants.
+**How to read the table.** Each row is one model. The four middle columns are estimated total flaws under four variants that make different assumptions about how hard the unfound flaws are. These variants allow each run its own catch rate. "Shared deviance" measures the gap between fitted and observed counts; smaller is closer, and all four variants share it. The last two columns test the fit: a small p-value signals a poor one.
 
-**What the table tells you.** Equal fit and unequal answers mean the counts cannot choose between them. GLM-5.3 fits less well than the others, with a deviance of `r num(fit$deviance[fit$model == "GLM-5.3"], 2)`, so treat its row with extra caution. The Chao values differ slightly from the formula above because here each run has its own rate. No variant is preferred, including the one nearest the truth.
+**What the table tells you.** Equal fit and unequal answers mean the counts cannot choose between them. GLM-5.3 fits poorly (deviance `r num(fit$deviance[fit$model == "GLM-5.3"], 2)` on `r unique(res$mth_variants$df)` degrees of freedom, p = `r num(unique(res$mth_variants$p_value[res$mth_variants$model == "GLM-5.3"])[1], 3)`), so treat its row with extra caution. The Chao values differ slightly from the formula above because here each run has its own rate. No variant is preferred, including the one nearest the truth.
 
 **Blind spot.** Suppose a share $z$ of flaws has zero chance of being found and the rest follow the beta-binomial. Fixing $N$ at the true total gives exactly the same fit, with $z = 1 - \hat N_{bb}/N$.
 
@@ -108,7 +111,11 @@ res$blind_spot |>
 
 Treat a random $m$ of the flaws as the control set. The number found, $x$, is hypergeometric with $D$ found and the rest missed, so the sign-off probabilities are exact. An audit passes if the one-sided `r pct(params$signoff_confidence)` lower bound on coverage, the beta quantile with shapes $x$ and $m - x + 1$, is at least the target (0 when $x = 0$). Pass chances at a given true coverage use the binomial distribution. Unrepresentative controls are modeled by multiplying the odds of finding a planted flaw by a fixed ratio.
 
-The check wins the sign-off comparison partly by construction: the controls are a random draw from the very flaws being estimated. Representativeness, which this study cannot test, is the hard part in practice [@knight1985].
+**One standard for every rule.** In the sign-off comparison each rule with a target must show, with one-sided `r pct(params$signoff_confidence)` confidence, that coverage reaches it. For an estimator, that lower bound is $D$ divided by the one-sided upper limit of its bootstrap totals.
+
+**Simulated sign-off.** The simulated comparison on the [planted-check page](control.qmd#blind-spot) uses `r params$true_total` flaws and three runs, with logit-normal difficulty of spread `r unique(params$signoff_sim_spread)`, a share of unreachable flaws, and a center chosen to give the stated coverage of reachable flaws. Each of `r length(params$signoff_sim_reachable)` cases is repeated `r params$signoff_sim_reps` times, with `r params$signoff_sim_boot` bootstrap draws per estimate. An estimate with no finite value counts as a rejection. Planted flaws are a random draw from all flaws, unreachable ones included.
+
+The check's results rest partly on construction: the controls are a random draw from the very flaws being estimated. Representativeness, which this study cannot test, is the hard part in practice [@knight1985].
 
 ## Simulation: when does overlap mislead? {#simulation}
 
@@ -116,13 +123,25 @@ Everything in this section is **simulated**. We create `r params$true_total` fla
 
 $$\hat N = D + \frac{T-1}{T}\,\frac{f_1 (f_1 - 1)}{2 (f_2 + 1)}$$
 
-```{r fig-sim}
+::: {.fig-narrow}
+```{r sim-narrow}
 #| echo: false
+#| fig-width: 3.6
 #| fig-height: 6
-#| fig-cap: "Simulated: overstatement of coverage grows with uneven flaws and blind spots. More runs shrink it without always removing it."
 #| fig-alt: "Heat map in six panels, for two estimators and three numbers of runs. Cells darken as flaws become more unequal and as the share that can never be found rises. The cell with no spread and no blind share is near zero in every panel."
 fig_simulation(sim)
 ```
+:::
+
+::: {.has-narrow}
+```{r fig-sim}
+#| echo: false
+#| fig-height: 6
+#| fig-cap: "Simulated: overstatement of coverage grows with uneven flaws and blind spots. More runs shrink it when flaws merely differ, but not when it comes from flaws that can never be found."
+#| fig-alt: "Heat map in six panels, for two estimators and three numbers of runs. Cells darken as flaws become more unequal and as the share that can never be found rises. The cell with no spread and no blind share is near zero in every panel."
+fig_simulation(sim)
+```
+:::
 
 **How to read the plot.** Each square is one simulated setting. Moving right means flaws differ more in how hard they are to find; moving up means more can never be found. The number, also shown by shade, is how many percentage points claimed coverage exceeds actual coverage. Columns are three, five or ten runs; rows are the two estimating methods. All values are simulated.
 
@@ -146,6 +165,25 @@ tibble::tribble(~spread, ~blind, ~runs, 0, 0, 3, 2, 0, 3, 2, 0.2, 3, 2, 0, 10, 2
 ## Prior work {#prior-work}
 
 This study is not the first to apply capture-recapture to AI audits. [VSAT](https://doi.org/10.5281/zenodo.22929082) [@hirashima2026] already applies it, with a saturation-based stopping rule, to AI security audits of web applications. Capture-recapture has long been studied for software inspections [@briand2000], and planting known errors is older still [@knight1985]. What this site adds is a comparison of the estimates with a published known total.
+
+An [earlier report by the same group](https://publica-rest.fraunhofer.de/server/api/core/bitstreams/e25d6882-153d-4e1e-85ad-6aaa0b786c6d/content) [@briand1997] warns that with fewer than four inspectors "no model is sufficiently accurate and underestimation may be substantial". This study has three runs, so its result is what that work would lead one to expect. For four or more, the report favors a jackknife estimator, among others. We show it for comparison; it is not one of the four methods above.
+
+```{r tbl-jackknife}
+#| tbl-cap: "Jackknife estimates from three runs"
+res$jackknife |>
+  mutate(order = ifelse(order == 1, "first", "second")) |>
+  select(model, order, N_hat, claimed_coverage) |>
+  tidyr::pivot_wider(names_from = order, values_from = c(N_hat, claimed_coverage)) |>
+  gt_house() |>
+  gt::fmt_number(columns = starts_with("N_hat"), decimals = 1) |>
+  gt::fmt_percent(columns = starts_with("claimed"), decimals = 0) |>
+  gt::cols_label(model = "Model", N_hat_first = "Total: first order", N_hat_second = "Total: second order",
+                 claimed_coverage_first = "Claimed: first order", claimed_coverage_second = "Claimed: second order")
+```
+
+**How to read the table.** Each row is one model. The jackknife adjusts the number of flaws found upward, using how many were seen only once (first order) or once and twice (second order). The first two number columns are its estimated totals. The last two are the coverage a team would believe it had. It has no range here and played no part in the comparisons elsewhere.
+
+**What the table tells you.** The jackknife claims `r pct_span(res$jackknife$claimed_coverage)` coverage, again well above the actual `r pct_span(res$basic$actual_coverage)`. A method recommended for larger inspection teams does not rescue a three-run audit on these counts. This does not show how it would perform with four or more runs, which the benchmark's published overlaps do not cover.
 
 ## What these results do not show
 

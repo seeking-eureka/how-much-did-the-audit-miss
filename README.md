@@ -28,7 +28,7 @@ Four capture-recapture estimators are fitted to seven overlap counts per model: 
 
 ## Key Findings
 
-Figures are from the 2026-12-30 build.
+Figures are from the 2026-12-31 build.
 
 - **The two common estimates were far too high.** Equal-chance and Chao estimates implied 90% to 97% coverage after three runs. Actual coverage was 45% to 57%.
 
@@ -38,9 +38,9 @@ Figures are from the 2026-12-30 build.
 
 - **The same counts support very different totals.** Four published variants fit each model equally well. One gives 512 for GLM-5.4, above the true 501, but a team without the known total could not tell which to believe.
 
-- **A planted-flaw check measures coverage directly, with a cost.** It almost never approved these audits. With 50 planted flaws and an 80% target, an audit that truly finds 85% passes only 22% of the time.
+- **A planted-flaw check measures coverage directly, with a cost.** It almost never approved these audits, though the two harder-flaw estimates also approved none when held to the same margin for luck. Its advantage is with blind spots: in a simulation where 25% of flaws cannot be found, the beta spread rule approved a weak audit 86% of the time and the planted check 0.1%. The cost: with 50 planted flaws and an 80% target, an audit that truly finds 85% passes only 22% of the time.
 
-The planted-flaw result holds only if planted flaws are as hard to find as real ones. In the study the check wins partly by construction, because its flaws are a random draw from the ones being estimated.
+The planted-flaw result holds only if planted flaws are as hard to find as real ones. In the study its results rest partly on construction, because its flaws are a random draw from the ones being estimated.
 
 ---
 
@@ -63,10 +63,10 @@ This is not the first use of capture-recapture on AI audits. [VSAT](https://doi.
 git clone https://github.com/seeking-eureka/how-much-did-the-audit-miss.git
 cd how-much-did-the-audit-miss
 Rscript -e "renv::restore()"
-Rscript run_all.R          # writes results/, then renders docs/
+Rscript run_all.R          # writes results/, runs the tests, then renders docs/
 ```
 
-`Rscript run_all.R --results` rebuilds the results without rendering. Pages only read `results/`, so run it after any change to `R/`, `data/` or `params.yaml`.
+A failed test stops `run_all.R` before it renders. It needs a UTF-8 locale (for example `LANG=C.UTF-8`). `Rscript run_all.R --results` rebuilds and tests the results without rendering. Pages only read `results/`, so run it after any change to `R/`, `data/` or `params.yaml`.
 
 Tests:
 
@@ -92,9 +92,9 @@ Rscript -e 'testthat::test_dir("tests/testthat")'
 ├── index.qmd, evidence.qmd, control.qmd, methods.qmd   # Site pages
 ├── reproducibility.qmd, license.qmd
 ├── params.yaml            # Every setting, marked as published or assumed
-├── data/overlaps.csv      # Overlap counts from Figures 7 and 12 of the paper
+├── data/                  # Counts typed from the paper (Figures 7 and 12, Table 3)
 ├── run_all.R              # Rebuilds results and site
-├── R/                     # Estimators, planted check, simulation, figures
+├── R/                     # Estimators, planted check, simulations, figures
 ├── results/               # Saved outputs (CSV)
 ├── reference/             # Reference prototype values, used by the tests
 ├── tests/testthat/        # Unit and reference tests
@@ -102,6 +102,7 @@ Rscript -e 'testthat::test_dir("tests/testthat")'
 ├── assets/, theme.scss, _quarto.yml, references.bib
 ├── renv/, renv.lock       # Pinned packages
 ├── project_spec.md, QA_NOTES.md
+├── audit-miss-plan/       # Original development plan, prototype script and its reference output
 └── LICENSE
 ```
 

@@ -21,9 +21,10 @@ impossible <- max(marks80$planted[is.na(marks80$min_found)])
 
 ## How the check works {#how}
 
-1.  Hide a set of known flaws in the code. Keep the list from whoever runs the audit.
+1.  Make an isolated copy of the code that cannot be merged or released. Hide a set of known flaws in that copy only. Keep the list from whoever runs the audit.
 2.  Run the audit as you normally would.
 3.  Count the planted flaws it found.
+4.  Delete the copy, and have someone other than the person who planted the flaws confirm that none reached the real code.
 
 The count gives a direct reading of coverage. Because a small set can be lucky, pass the audit only if it is very likely to meet your target: the one-sided `r pct(params$signoff_confidence)` lower bound on coverage must reach the target.
 
@@ -47,13 +48,24 @@ res$pass_marks |>
 
 ## What a planted check can prove {#curve}
 
+::: {.fig-narrow}
+```{r curve-narrow}
+#| fig-width: 3.6
+#| fig-height: 4.2
+#| fig-alt: !expr 'paste0("Three curves, for ", paste(params$curve_sizes, collapse = ", "), " planted flaws, show the chance of passing rising from near zero below ", pct(target), " true coverage towards certainty above it. Larger sets rise sooner.")'
+fig_pass_curve(res$pass_curve, target, narrow = TRUE)
+```
+:::
+
+::: {.has-narrow}
 ```{r fig-curve}
 #| fig-cap: !expr 'paste0("Larger planted sets separate good audits from weak ones more sharply at an ", pct(target), " target.")'
 #| fig-alt: !expr 'paste0("Three curves, for ", paste(params$curve_sizes, collapse = ", "), " planted flaws, show the chance of passing rising from near zero below ", pct(target), " true coverage towards certainty above it. Larger sets rise sooner.")'
 fig_pass_curve(res$pass_curve, target)
 ```
+:::
 
-**How to read the plot.** The horizontal axis is how much of all flaws an audit truly finds. The vertical axis is its chance of passing the check. Each curve is a different number of planted flaws, told apart by line style and label. The grey vertical line is the `r pct(target)` target. An ideal check would jump from never passing to always passing at that line.
+**How to read the plot.** The horizontal axis is how much of all flaws an audit truly finds. The vertical axis is its chance of passing the check. Each curve is a different number of planted flaws, told apart by line style, as the legend shows. The grey vertical line is the `r pct(target)` target. An ideal check would jump from never passing to always passing at that line.
 
 **What the plot tells you.** Weak audits rarely pass, which protects against false reassurance. The cost is that good audits can fail. With `r size` planted flaws, an audit that truly finds `r pct(good$truth[1])` passes only `r pct(good$p_pass[1])` of the time, one finding `r pct(good$truth[2])` passes `r pct(good$p_pass[2])`, and one finding `r pct(good$truth[3])` passes `r pct(good$p_pass[3])`. A failed check means "not shown", not "proven poor".
 
@@ -71,6 +83,7 @@ rules <- c(planted = paste0("Planted check, ", size, " flaws"),
            equal_catch = "Estimate: equal chance")
 wide <- res$signoff_rules |>
   filter(!is.na(target)) |>
+  select(rule, target, p_sign_off) |>
   mutate(target = paste0("t", round(100 * target))) |>
   tidyr::pivot_wider(names_from = target, values_from = p_sign_off)
 last <- res$signoff_rules$p_sign_off[res$signoff_rules$rule == "few_new_in_last_run"]
@@ -90,13 +103,46 @@ wide |>
   gt::cols_align(align = "left", columns = rule)
 ```
 
-**How to read the table.** Each row is a rule for declaring an audit good enough. The figures are the share of the four audits it would wrongly approve, at three targets, so lower is better. The planted figure is a probability, averaged over every possible choice of planted flaws. The "last run" rule has no target, so its one value repeats across the columns.
+**How to read the table.** Each row is a rule for declaring an audit good enough. The figures are the share of the four audits it would wrongly approve, at three targets, so lower is better. The planted figure is a probability, averaged over every possible choice of planted flaws. Except for the "last run" rule, each must clear a one-sided `r pct(params$signoff_confidence)` lower bound on coverage, not just its best estimate. With no target, the "last run" value repeats.
 
-**What the table tells you.** The planted check almost never approved these weak audits. A rule that never approves anything would look just as good, so read this beside its chance of passing a good audit, shown above. Estimates allowing harder flaws rejected all four at the highest target, yet approved all four at the lowest. The last-run cut-off is arbitrary and results sit close to it.
+**What the table tells you.** The planted check almost never approved these weak audits. A rule that never approves anything would look just as good, so compare its chance of passing a good audit, shown above. Both harder-flaw estimates also approved none once held to the same margin for luck; without it, they approve all four at the `r pct(min(params$coverage_targets))` target. Chao and equal chance still approved all four at `r pct(target)`. Results sit close to the arbitrary last-run cut-off.
+
+## When a blind spot exists {#blind-spot}
+
+These four audits cannot show what a planted check adds over a cautious estimate, so we **simulated** audits with a known answer, at a `r pct(target)` target with `r size` planted flaws. Without a blind spot, the beta spread rule and the planted check perform about equally. With one, the overlap rules usually approve a weak audit and the planted check does not. This assumes planted flaws include the unreachable kind in the same proportion as real ones.
+
+```{r tbl-signoff-sim}
+#| tbl-cap: "Simulated: how often each rule approves an audit"
+sim_rules <- res$signoff_simulation
+show_pct <- function(x) ifelse(x > 0 & x < 0.005, paste0(pct(x, 1)), pct(x))
+sim_rules |>
+  transmute(reachable = pct(reachable_coverage), blind = pct(blind), actual = pct(actual),
+            chao = show_pct(chao), beta = show_pct(beta_binomial), planted = show_pct(planted)) |>
+  gt_house() |>
+  gt::tab_spanner(label = "Simulated audit", columns = c(reachable, blind, actual)) |>
+  gt::tab_spanner(label = "Approved by", columns = c(chao, beta, planted)) |>
+  gt::cols_label(reachable = "Finds, of reachable flaws", blind = "Unreachable flaws",
+                 actual = "Finds, of all flaws", chao = "Chao", beta = "Beta spread",
+                 planted = "Planted check") |>
+  gt::cols_align(align = "right")
+```
+
+```{r}
+#| include: false
+weak <- sim_rules |> filter(blind == 0, reachable_coverage < target)
+good90 <- sim_rules |> filter(blind == 0, reachable_coverage == 0.90)
+hidden <- sim_rules |> filter(blind > 0)
+```
+
+**How to read the table.** All rows are simulated audits: what each finds among reachable flaws, what share no run can reach, and what it finds overall. The last three columns show how often each rule approves it against the `r pct(target)` target. Approval is right when "Finds, of all flaws" is above the target and wrong when it is below. Every rule must allow a margin for luck.
+
+**What the table tells you.** With no blind spot, beta spread and the planted check behave alike: at `r pct(good90$actual)` coverage they approve `r pct(good90$beta_binomial)` and `r pct(good90$planted)` of the time. When coverage is `r pct(hidden$actual)` because some flaws are unreachable, beta spread still approves `r pct(hidden$beta_binomial)` of the time and the planted check `r show_pct(hidden$planted)`. These rates depend on the chosen settings; read them as direction, not forecasts.
 
 ## How the check can mislead {#mislead}
 
-The planted check wins here partly **by construction**: its flaws are a random draw from the same flaws being estimated. In real use, making planted flaws representative is the hard part, as [early error-seeding experiments](https://ntrs.nasa.gov/api/citations/19860020890/downloads/19860020890.pdf) discuss.
+The planted check's results rest partly on **construction**: its flaws are a random draw from the same flaws being estimated. In real use, making planted flaws representative is the hard part, as [early error-seeding experiments](https://ntrs.nasa.gov/api/citations/19860020890/downloads/19860020890.pdf) discuss.
+
+Planting may also change the audit itself. If agents slow down after several finds, a large set hidden in one codebase could crowd out real findings. Spread planted flaws across codebases, and run the audit of record on the unmodified code.
 
 ```{r tbl-bias}
 #| tbl-cap: "What the check reads when planted flaws are unrepresentative"

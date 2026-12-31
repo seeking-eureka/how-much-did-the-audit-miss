@@ -78,6 +78,19 @@ fit_beta_binomial <- function(v) {
 
 est_beta_binomial <- function(v) fit_beta_binomial(v)$N
 
+# Closed form for three runs. Inf: the counts imply no finite total.
+beta_binomial_closed <- function(v) {
+  f <- freqs(v)
+  if (any(f == 0)) return(NA_real_)
+  r <- f[1 + 1] / f[1]
+  s <- f[3] / f[2]
+  if (3 * s <= r) return(Inf)
+  b <- (r + 1) / (3 * s - r)
+  a <- r * (b + 1) - 1
+  if (a <= 0) return(Inf)
+  sum(f) + f[1] * (b + 2) / (3 * a)
+}
+
 ESTIMATORS <- list(
   equal_catch = est_equal_catch,
   chao = est_chao,
@@ -100,18 +113,19 @@ estimate_all <- function(V) {
 }
 
 # Parametric bootstrap: multinomial draws over the seven cells plus the unseen cell
-bootstrap_intervals <- function(est, V, reps, confidence, seed) {
+bootstrap_intervals <- function(est, V, reps, confidence, seed, one_sided) {
   set.seed(seed)
   probs <- c((1 - confidence) / 2, 1 - (1 - confidence) / 2)
   ci <- purrr::map(seq_len(nrow(est)), \(i) {
     v <- V[[est$model[i]]]
     f <- ESTIMATORS[[est$estimator[i]]]
     N <- round(est$N_hat[i])
-    if (is.na(N)) return(tibble::tibble(lo = NA_real_, hi = NA_real_, boot_fail = 1))
+    if (is.na(N)) return(tibble::tibble(lo = NA_real_, hi = NA_real_, hi_one_sided = NA_real_, boot_fail = 1))
     X <- rmultinom(reps, N, c(v, N - sum(v)) / N)[1:7, ]
     z <- apply(X, 2, \(x) tryCatch(f(x), error = \(e) NA_real_))
     q <- quantile(z, probs, na.rm = TRUE)
-    tibble::tibble(lo = q[[1]], hi = q[[2]], boot_fail = mean(!is.finite(z)))
+    tibble::tibble(lo = q[[1]], hi = q[[2]],
+                   hi_one_sided = quantile(z, one_sided, na.rm = TRUE)[[1]], boot_fail = mean(!is.finite(z)))
   }) |>
     purrr::list_rbind()
   dplyr::bind_cols(est, ci)
@@ -126,9 +140,45 @@ mth_variants <- function(V) {
     res <- fit$results[keep, ]
     tibble::tibble(model = m, variant = names(keep),
                    total = unname(res[, "abundance"]),
-                   deviance = unname(res[, "deviance"]))
+                   deviance = unname(res[, "deviance"]),
+                   df = unname(res[, "df"])) |>
+      dplyr::mutate(p_value = pchisq(deviance, df, lower.tail = FALSE))
   }) |>
     purrr::list_rbind()
+}
+
+# Burnham-Overton jackknife for three runs, first and second order
+jackknife <- function(V) {
+  purrr::imap(V, \(v, m) {
+    f <- freqs(v)
+    D <- sum(v)
+    tibble::tibble(model = m, order = 1:2, found = D,
+                   N_hat = c(D + 2 / 3 * f[1], D + f[1] - f[2] / 6)) |>
+      dplyr::mutate(claimed_coverage = found / N_hat)
+  }) |>
+    purrr::list_rbind()
+}
+
+# Stress test for flaws grouped in tasks: shrink the counts by a design effect,
+# rerun the bootstrap, and scale the totals back up. Only for estimators whose
+# totals scale with the counts.
+grouping_stress <- function(V, estimators, design_effects, reps, confidence, seed, one_sided) {
+  purrr::map(design_effects, \(deff) {
+    small <- purrr::map(V, \(v) v / deff)
+    est <- estimate_all(small) |> dplyr::filter(estimator %in% estimators)
+    bootstrap_intervals(est, small, reps, confidence, seed, one_sided) |>
+      dplyr::transmute(model, estimator, design_effect = deff,
+                       N_hat = N_hat * deff, lo = lo * deff, hi = hi * deff)
+  }) |>
+    purrr::list_rbind()
+}
+
+# Share of one run's finds that also appear in another, for every ordered pair
+pair_overlap <- function(v) {
+  n <- run_totals(v)
+  pairs <- expand.grid(of = 1:3, within = 1:3)
+  pairs <- pairs[pairs$of != pairs$within, ]
+  purrr::map2_dbl(pairs$of, pairs$within, \(i, j) sum(v[H[, i] == 1 & H[, j] == 1]) / n[[i]])
 }
 
 gauss_hermite <- function(n) {

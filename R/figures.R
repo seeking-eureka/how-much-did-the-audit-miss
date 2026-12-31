@@ -6,7 +6,7 @@ coverage_axis <- function(...) {
 }
 
 # Figure 1: actual coverage and equal-chance claimed coverage, one row per model
-fig_claim_vs_found <- function(estimates) {
+fig_claim_vs_found <- function(estimates, narrow = FALSE) {
   d <- estimates |>
     filter(estimator == "equal_catch") |>
     mutate(model = factor(model, rev(unique(model))))
@@ -20,16 +20,17 @@ fig_claim_vs_found <- function(estimates) {
     geom_text(aes(x = claimed_coverage, label = pct(claimed_coverage)), vjust = -1.2,
               size = LABEL_SIZE, colour = ACCENT) +
     annotate("text", x = top$actual_coverage, y = nlevels(d$model) + 0.55,
-             label = "Actually found", size = LABEL_SIZE, fontface = "bold", colour = INK) +
+             label = "Actually found", size = LABEL_SIZE, fontface = "bold", colour = INK,
+             hjust = if (narrow) 0.8 else 0.5) +
     annotate("text", x = top$claimed_coverage, y = nlevels(d$model) + 0.55,
-             label = "Claimed", size = LABEL_SIZE, fontface = "bold", colour = ACCENT, hjust = 0.8) +
+             label = "Estimated", size = LABEL_SIZE, fontface = "bold", colour = ACCENT, hjust = 0.8) +
     coverage_axis() +
     scale_y_discrete(expand = expansion(add = c(0.4, 0.9))) +
     labs(x = "Share of all planted flaws", y = NULL)
 }
 
 # Figure 2: estimated totals and intervals, one panel per method
-fig_methods <- function(estimates, true_total, x_max = 700) {
+fig_methods <- function(estimates, true_total, x_max = 700, narrow = FALSE) {
   d <- estimates |>
     mutate(model = factor(model, rev(unique(model))),
            method = factor(METHOD_LABELS[estimator], METHOD_LABELS),
@@ -46,11 +47,11 @@ fig_methods <- function(estimates, true_total, x_max = 700) {
     facet_wrap(~method, ncol = 1) +
     scale_x_continuous(limits = c(200, x_max), breaks = c(200, 300, 400, true_total, 600, 700)) +
     scale_y_discrete(expand = expansion(add = c(0.5, 0.8))) +
-    labs(x = paste0("Estimated total flaws (dashed line: the true ", true_total, ")"), y = NULL)
+    labs(x = paste0("Estimated total flaws", if (narrow) "\n" else " ", "(dashed line: the true ", true_total, ")"), y = NULL)
 }
 
 # Figure 3: four models that fit equally well, four different totals
-fig_same_fit <- function(variants, true_total) {
+fig_same_fit <- function(variants, true_total, narrow = FALSE) {
   d <- variants |> mutate(model = factor(model, rev(unique(model))),
                           variant = factor(variant, unique(variant)))
   ggplot(d, aes(x = total, y = model)) +
@@ -62,31 +63,26 @@ fig_same_fit <- function(variants, true_total) {
     scale_shape_manual(values = c(16, 2, 15, 4)) +
     scale_x_continuous(limits = c(200, 560)) +
     scale_y_discrete(expand = expansion(add = c(0.4, 0.8))) +
-    labs(x = paste0("Estimated total flaws (dashed line: the true ", true_total, ")"),
-         y = NULL, shape = NULL)
+    labs(x = paste0("Estimated total flaws", if (narrow) "\n" else " ", "(dashed line: the true ", true_total, ")"),
+         y = NULL, shape = NULL) +
+    guides(shape = guide_legend(nrow = if (narrow) 2 else 1))
 }
 
 # Figure 4: chance that a planted check passes, against true coverage
-fig_pass_curve <- function(curve, target) {
+fig_pass_curve <- function(curve, target, narrow = FALSE) {
   d <- curve |> mutate(size = factor(paste(planted, "planted")))
   d$size <- reorder(d$size, d$planted)
-  # Label each curve where it crosses a different height, so labels do not collide
-  heights <- c(0.25, 0.5, 0.75)
-  labels <- purrr::map(seq_along(levels(d$size)), \(i) {
-    z <- d[d$size == levels(d$size)[i], ]
-    z[which.min(abs(z$p_pass - heights[i])), ]
-  }) |>
-    purrr::list_rbind()
   ggplot(d, aes(truth, p_pass, linetype = size)) +
     geom_vline(xintercept = target, colour = MUTED) +
     geom_line(linewidth = 1, colour = ACCENT) +
-    geom_label(data = labels, aes(label = size), size = LABEL_SIZE, linewidth = 0, colour = INK) +
     annotate("text", x = target, y = 1.05, label = paste(pct(target), "target"), hjust = 1.1, size = LABEL_SIZE) +
-    scale_linetype_manual(values = c("dotted", "dashed", "solid"), guide = "none") +
+    scale_linetype_manual(values = c("dotted", "dashed", "solid")) +
     coverage_axis() +
     scale_y_continuous(labels = \(x) paste0(100 * x, "%"), limits = c(0, 1.08),
                        breaks = seq(0, 1, 0.25)) +
-    labs(x = "True share of flaws the audit finds", y = "Chance of passing")
+    labs(x = "True share of flaws the audit finds", y = "Chance of passing", linetype = NULL) +
+    theme(legend.key.width = unit(1.1, "cm")) +
+    guides(linetype = guide_legend(nrow = if (narrow) 2 else 1))
 }
 
 # Figure 5: how far claimed coverage exceeds actual coverage in the simulation
